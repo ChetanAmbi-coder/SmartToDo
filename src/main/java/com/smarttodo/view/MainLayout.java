@@ -286,10 +286,17 @@ public class MainLayout extends StackPane {
     private void handleGlobalSearch(String query) {
         showAllTasks();
         sidebarView.setActiveItem(SidebarView.NavItem.ALL_TASKS);
+        allTasksView.setSearchQuery(query);
     }
 
     public void openCreateTaskDialog() {
-        TaskDialog dialog = new TaskDialog(primaryStage, null, projectService, categoryService);
+        TaskDialog dialog = new TaskDialog(
+                primaryStage,
+                null,
+                projectService,
+                categoryService,
+                settingsService.getDefaultPriority()
+        );
         Optional<Task> result = dialog.showDialogAndWait();
         result.ifPresent(task -> {
             try {
@@ -299,8 +306,12 @@ public class MainLayout extends StackPane {
                         "\"" + task.getTitle() + "\" added successfully.",
                         com.smarttodo.components.ToastNotification.Type.SUCCESS
                 );
-            } catch (SQLException e) {
-                e.printStackTrace();
+            } catch (Exception e) {
+                NotificationManager.getInstance().showNotification(
+                        "Error Creating Task",
+                        e.getMessage(),
+                        com.smarttodo.components.ToastNotification.Type.ERROR
+                );
             }
         });
     }
@@ -321,12 +332,20 @@ public class MainLayout extends StackPane {
                             "Changes saved to \"" + updated.getTitle() + "\".",
                             com.smarttodo.components.ToastNotification.Type.INFO
                     );
-                } catch (SQLException e) {
-                    e.printStackTrace();
+                } catch (Exception e) {
+                    NotificationManager.getInstance().showNotification(
+                            "Error Updating Task",
+                            e.getMessage(),
+                            com.smarttodo.components.ToastNotification.Type.ERROR
+                    );
                 }
             });
         } catch (SQLException e) {
-            e.printStackTrace();
+            NotificationManager.getInstance().showNotification(
+                    "Database Error",
+                    e.getMessage(),
+                    com.smarttodo.components.ToastNotification.Type.ERROR
+            );
         }
     }
 

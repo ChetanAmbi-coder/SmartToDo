@@ -76,6 +76,7 @@ public class TaskListView extends BorderPane {
     private final Label countLabel = new Label();
     private final Label titleLabel = new Label();
     private final Label subtitleLabel = new Label();
+    private boolean refreshing = false;
 
     public TaskListView(ViewType viewType,
                         TaskService taskService,
@@ -196,6 +197,9 @@ public class TaskListView extends BorderPane {
 
     private void populateCategoryFilter() {
         try {
+            Category previous = categoryFilter.getValue();
+            Long previousId = previous != null ? previous.getId() : null;
+
             List<Category> categories = new ArrayList<>();
             Category all = new Category();
             all.setId(null);
@@ -203,10 +207,23 @@ public class TaskListView extends BorderPane {
             categories.add(all);
             categories.addAll(categoryService.getAllCategories());
             categoryFilter.setItems(FXCollections.observableArrayList(categories));
-            categoryFilter.getSelectionModel().select(0);
+
+            if (previousId != null) {
+                Category match = categories.stream()
+                        .filter(c -> previousId.equals(c.getId()))
+                        .findFirst()
+                        .orElse(all);
+                categoryFilter.setValue(match);
+            } else {
+                categoryFilter.getSelectionModel().select(0);
+            }
         } catch (SQLException e) {
             e.printStackTrace();
         }
+    }
+
+    public void setSearchQuery(String query) {
+        searchField.setText(query != null ? query : "");
     }
 
     private void resetFilters() {
@@ -242,7 +259,10 @@ public class TaskListView extends BorderPane {
     }
 
     public void refresh() {
+        if (refreshing) return;
+        refreshing = true;
         try {
+            populateCategoryFilter();
             List<Task> baseTasks;
             switch (viewType) {
                 case INBOX -> baseTasks = taskService.getInboxTasks();
@@ -335,6 +355,8 @@ public class TaskListView extends BorderPane {
 
         } catch (SQLException e) {
             e.printStackTrace();
+        } finally {
+            refreshing = false;
         }
     }
 }

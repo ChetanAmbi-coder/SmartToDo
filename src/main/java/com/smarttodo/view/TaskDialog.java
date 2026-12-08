@@ -1,5 +1,6 @@
 package com.smarttodo.view;
 
+import com.smarttodo.config.ThemeManager;
 import com.smarttodo.model.Category;
 import com.smarttodo.model.Project;
 import com.smarttodo.model.RepeatFrequency;
@@ -55,6 +56,10 @@ public class TaskDialog extends Stage {
     private boolean saved = false;
 
     public TaskDialog(Stage owner, Task existingTask, ProjectService projectService, CategoryService categoryService) {
+        this(owner, existingTask, projectService, categoryService, Priority.MEDIUM);
+    }
+
+    public TaskDialog(Stage owner, Task existingTask, ProjectService projectService, CategoryService categoryService, Priority defaultPriority) {
         initOwner(owner);
         initModality(Modality.APPLICATION_MODAL);
         setTitle(existingTask == null ? "Create New Task" : "Edit Task");
@@ -63,6 +68,8 @@ public class TaskDialog extends Stage {
         root.setPadding(new Insets(20));
         root.setStyle("-fx-background-color: -color-bg-primary;");
         root.getStyleClass().add("card");
+        ThemeManager themeManager = ThemeManager.getInstance();
+        root.getStyleClass().add(themeManager != null ? themeManager.getCurrentTheme().getCssClass() : "dark-theme");
 
         // Header
         Label headerLabel = new Label(existingTask == null ? "Create New Task" : "Edit Task");
@@ -92,7 +99,7 @@ public class TaskDialog extends Stage {
         }
 
         priorityCombo.setItems(FXCollections.observableArrayList(Priority.values()));
-        priorityCombo.getSelectionModel().select(Priority.MEDIUM);
+        priorityCombo.getSelectionModel().select(defaultPriority != null ? defaultPriority : Priority.MEDIUM);
 
         statusCombo.setItems(FXCollections.observableArrayList(TaskStatus.values()));
         statusCombo.getSelectionModel().select(TaskStatus.TODO);
@@ -272,7 +279,10 @@ public class TaskDialog extends Stage {
         root.getChildren().addAll(headerLabel, scroll, actionsRow);
 
         Scene scene = new Scene(root, 650, 680);
-        scene.getStylesheets().add(getClass().getResource("/css/style.css").toExternalForm());
+        var cssUrl = getClass().getResource("/css/style.css");
+        if (cssUrl != null) {
+            scene.getStylesheets().add(cssUrl.toExternalForm());
+        }
         setScene(scene);
     }
 
@@ -329,11 +339,13 @@ public class TaskDialog extends Stage {
                 throw new ValidationException("Due date cannot be earlier than start date.");
             }
 
+            DateTimeFormatter flexibleTimeFmt = DateTimeFormatter.ofPattern("H:mm");
+
             LocalTime dueTime = null;
             String dueTimeStr = dueTimeField.getText();
             if (dueTimeStr != null && !dueTimeStr.trim().isEmpty()) {
                 try {
-                    dueTime = LocalTime.parse(dueTimeStr.trim());
+                    dueTime = LocalTime.parse(dueTimeStr.trim(), flexibleTimeFmt);
                 } catch (DateTimeParseException ex) {
                     throw new ValidationException("Invalid due time format. Please use HH:mm (e.g. 14:30).");
                 }
@@ -342,11 +354,14 @@ public class TaskDialog extends Stage {
             LocalDateTime reminder = null;
             LocalDate remDate = reminderDatePicker.getValue();
             String remTimeStr = reminderTimeField.getText();
+            if (remDate == null && remTimeStr != null && !remTimeStr.trim().isEmpty()) {
+                throw new ValidationException("Please select a reminder date when specifying a reminder time.");
+            }
             if (remDate != null) {
                 LocalTime remTime = LocalTime.of(9, 0);
                 if (remTimeStr != null && !remTimeStr.trim().isEmpty()) {
                     try {
-                        remTime = LocalTime.parse(remTimeStr.trim());
+                        remTime = LocalTime.parse(remTimeStr.trim(), flexibleTimeFmt);
                     } catch (DateTimeParseException ex) {
                         throw new ValidationException("Invalid reminder time format. Please use HH:mm.");
                     }
@@ -355,6 +370,22 @@ public class TaskDialog extends Stage {
                 if (due != null && remDate.isAfter(due)) {
                     throw new ValidationException("Reminder date cannot be after task due date.");
                 }
+            }
+
+            int durationValue;
+            try {
+                String durationText = durationSpinner.getEditor().getText();
+                if (durationText != null && !durationText.trim().isEmpty()) {
+                    durationValue = Integer.parseInt(durationText.trim());
+                    if (durationValue < 0 || durationValue > 1440) {
+                        throw new ValidationException("Estimated duration must be between 0 and 1440 minutes.");
+                    }
+                    durationSpinner.getValueFactory().setValue(durationValue);
+                } else {
+                    durationValue = durationSpinner.getValue();
+                }
+            } catch (NumberFormatException ex) {
+                throw new ValidationException("Estimated duration must be a valid number of minutes.");
             }
 
             Task task = existingTask != null ? existingTask : new Task();
@@ -374,7 +405,7 @@ public class TaskDialog extends Stage {
             task.setStartDate(start);
             task.setDueDate(due);
             task.setDueTime(dueTime);
-            task.setEstimatedDuration(durationSpinner.getValue());
+            task.setEstimatedDuration(durationValue);
             task.setReminderDateTime(reminder);
             task.setRepeatFrequency(repeatCombo.getValue());
             task.setNotes(notesArea.getText());

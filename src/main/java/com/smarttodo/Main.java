@@ -44,6 +44,11 @@ public class Main extends Application {
         pomodoroService = new PomodoroService(focusSessionRepository);
         SearchFilterService searchFilterService = new SearchFilterService(taskRepository);
         SettingsService settingsService = new SettingsService(settingsRepository);
+        pomodoroService.setDurations(
+                settingsService.getPomodoroFocusMinutes(),
+                settingsService.getPomodoroShortBreakMinutes(),
+                settingsService.getPomodoroLongBreakMinutes()
+        );
 
         // 4. Initialize Theme Manager
         ThemeManager.initialize(settingsRepository);

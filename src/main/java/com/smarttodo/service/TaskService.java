@@ -117,7 +117,46 @@ public class TaskService {
 
     public void updateTask(Task task) throws SQLException {
         validateTask(task);
+
+        Optional<Task> previousOpt = task.getId() != null ? taskRepository.findById(task.getId()) : Optional.empty();
+        TaskStatus previousStatus = previousOpt.map(Task::getStatus).orElse(null);
+
+        if (task.getStatus() == TaskStatus.COMPLETED) {
+            if (task.getCompletedAt() == null) {
+                task.setCompletedAt(LocalDateTime.now());
+            }
+        } else {
+            task.setCompletedAt(null);
+        }
+
         taskRepository.update(task);
+
+        // Sync subtasks if they were explicitly loaded/modified on this Task instance
+        if (task.isSubtasksLoaded()) {
+            subtaskRepository.deleteByTaskId(task.getId());
+            if (task.getSubtasks() != null) {
+                for (Subtask s : task.getSubtasks()) {
+                    s.setTaskId(task.getId());
+                    subtaskRepository.create(s);
+                }
+            }
+        }
+
+        // Sync My Day status for today
+        LocalDate today = LocalDate.now();
+        boolean currentlyInMyDay = myDayRepository.isTaskInMyDay(task.getId(), today);
+        if (task.isInMyDay() && !currentlyInMyDay) {
+            myDayRepository.addEntry(task.getId(), today);
+        } else if (!task.isInMyDay() && currentlyInMyDay) {
+            myDayRepository.removeEntry(task.getId(), today);
+        }
+
+        // Handle recurring task generation when transitioned to COMPLETED via update
+        if (task.getStatus() == TaskStatus.COMPLETED && previousStatus != TaskStatus.COMPLETED) {
+            if (task.getRepeatFrequency() != null && task.getRepeatFrequency() != RepeatFrequency.NONE) {
+                createNextOccurrence(task);
+            }
+        }
 
         // Update reminder if needed
         reminderRepository.deleteByTaskId(task.getId());

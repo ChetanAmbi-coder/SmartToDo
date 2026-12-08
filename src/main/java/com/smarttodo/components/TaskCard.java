@@ -60,6 +60,7 @@ public class TaskCard extends HBox {
         // Completion Checkbox
         CheckBox checkBox = new CheckBox();
         checkBox.setSelected(task.getStatus() == TaskStatus.COMPLETED);
+        checkBox.setOnMouseClicked(javafx.event.Event::consume);
         checkBox.setOnAction(e -> {
             if (onToggleComplete != null) {
                 onToggleComplete.accept(task);

@@ -102,9 +102,10 @@ An intelligent, professional, dark-navy themed desktop task management applicati
 
 ### Prerequisites:
 - Java 21 or higher installed (`java -version`).
-- Maven installed, or use the included `mvn.cmd` wrapper.
+- Maven installed (`mvn -version`), or use the included `mvn.cmd` wrapper on Windows.
 
-### Build and Run Command:
+### Run the Desktop App:
+Double-click `run-app.bat` (or run `.\run-app.bat`), or launch via Maven:
 
 ```bash
 mvn javafx:run
@@ -115,13 +116,31 @@ Or using the local project wrapper on Windows:
 .\mvn.cmd javafx:run
 ```
 
+### Build the Executable JAR:
+
+```bash
+mvn package
+```
+
+Or on Windows:
+```cmd
+.\mvn.cmd package
+```
+
+This creates the executable shaded JAR at `target/smart-todo-list-1.0.0.jar`, which can be run directly with:
+```cmd
+java -jar target\smart-todo-list-1.0.0.jar
+```
+
+> **Note (Windows / OneDrive):** If OneDrive temporarily locks files inside `target\` during `mvn clean`, run `.\mvn.cmd package` without `clean` or pause OneDrive sync briefly.
+
 ### Running Automated Tests:
 
 ```bash
 mvn test
 ```
 
-Or:
+Or on Windows:
 ```cmd
 .\mvn.cmd test
 ```

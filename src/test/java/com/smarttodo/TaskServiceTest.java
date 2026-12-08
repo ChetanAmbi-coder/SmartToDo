@@ -183,4 +183,26 @@ public class TaskServiceTest {
         assertEquals("Daily Exercise", nextOccurrence.getTitle());
         assertEquals(initialDue.plusDays(1), nextOccurrence.getDueDate());
     }
+
+    @Test
+    @DisplayName("Updating task syncs subtasks, My Day status, and completion metadata")
+    void testUpdateTaskSyncsSubtasksAndMyDay() throws SQLException {
+        Task task = new Task("Editable Task");
+        task.setRepeatFrequency(RepeatFrequency.DAILY);
+        task.setDueDate(LocalDate.now());
+        Task created = taskService.createTask(task);
+
+        Task loaded = taskService.getTaskWithSubtasks(created.getId()).orElseThrow();
+        loaded.setInMyDay(true);
+        loaded.setStatus(TaskStatus.COMPLETED);
+        loaded.setSubtasks(List.of(new Subtask(loaded.getId(), "Step 1"), new Subtask(loaded.getId(), "Step 2")));
+
+        taskService.updateTask(loaded);
+
+        Task reloaded = taskService.getTaskWithSubtasks(created.getId()).orElseThrow();
+        assertTrue(reloaded.isInMyDay(), "My Day status should be persisted on update");
+        assertEquals(2, reloaded.getSubtasks().size(), "Subtasks should be synced on update");
+        assertNotNull(reloaded.getCompletedAt(), "completedAt should be populated when updated to COMPLETED");
+        assertEquals(2, taskService.getAllTasks().size(), "Recurring occurrence should be created on completion via update");
+    }
 }

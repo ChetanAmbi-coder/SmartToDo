@@ -108,6 +108,17 @@ public class FocusModeView extends ScrollPane implements PomodoroService.Pomodor
 
         taskSelector.setMaxWidth(Double.MAX_VALUE);
         taskSelector.setPromptText("Select a task to associate focus time...");
+        taskSelector.setConverter(new javafx.util.StringConverter<>() {
+            @Override
+            public String toString(Task task) {
+                return task != null && task.getTitle() != null ? task.getTitle() : "";
+            }
+
+            @Override
+            public Task fromString(String string) {
+                return null;
+            }
+        });
         taskSelector.setOnAction(e -> {
             Task selected = taskSelector.getValue();
             pomodoroService.setSelectedTaskId(selected != null && selected.getId() != null ? selected.getId() : null);
@@ -140,6 +151,7 @@ public class FocusModeView extends ScrollPane implements PomodoroService.Pomodor
         setContent(content);
 
         refresh();
+        circularTimer.update(pomodoroService.getRemainingSeconds(), pomodoroService.getProgress(), pomodoroService.getCurrentType());
         updateButtonStates(pomodoroService.getCurrentState());
     }
 
@@ -150,13 +162,22 @@ public class FocusModeView extends ScrollPane implements PomodoroService.Pomodor
 
     private void populateActiveTasks() {
         try {
+            Long currentSelectedId = pomodoroService.getSelectedTaskId();
             List<Task> tasks = new ArrayList<>();
             Task none = new Task("No specific task");
             none.setId(null);
             tasks.add(none);
             tasks.addAll(taskService.getActiveTasks());
             taskSelector.setItems(FXCollections.observableArrayList(tasks));
-            taskSelector.getSelectionModel().select(0);
+            if (currentSelectedId != null) {
+                Task match = tasks.stream()
+                        .filter(t -> currentSelectedId.equals(t.getId()))
+                        .findFirst()
+                        .orElse(none);
+                taskSelector.setValue(match);
+            } else {
+                taskSelector.getSelectionModel().select(0);
+            }
         } catch (SQLException e) {
             e.printStackTrace();
         }

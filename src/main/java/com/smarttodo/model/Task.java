@@ -29,6 +29,7 @@ public class Task {
 
     // Associated entities (can be loaded eagerly or lazily)
     private List<Subtask> subtasks = new ArrayList<>();
+    private boolean subtasksLoaded = false;
     private Project project;
     private Category category;
     private boolean inMyDay;
@@ -250,6 +251,15 @@ public class Task {
 
     public void setSubtasks(List<Subtask> subtasks) {
         this.subtasks = subtasks != null ? subtasks : new ArrayList<>();
+        this.subtasksLoaded = true;
+    }
+
+    public boolean isSubtasksLoaded() {
+        return subtasksLoaded;
+    }
+
+    public void setSubtasksLoaded(boolean subtasksLoaded) {
+        this.subtasksLoaded = subtasksLoaded;
     }
 
     public Project getProject() {

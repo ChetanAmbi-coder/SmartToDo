@@ -162,10 +162,21 @@ public class ProjectsView extends BorderPane {
             projectsListContainer.getChildren().clear();
 
             if (projects.isEmpty()) {
+                selectedProject = null;
                 Label empty = new Label("No projects created yet.");
                 empty.setStyle("-fx-text-fill: -color-text-muted; -fx-padding: 8;");
                 projectsListContainer.getChildren().add(empty);
             } else {
+                if (selectedProject != null) {
+                    Long selectedId = selectedProject.getId();
+                    selectedProject = projects.stream()
+                            .filter(p -> p.getId().equals(selectedId))
+                            .findFirst()
+                            .orElse(projects.get(0));
+                } else {
+                    selectedProject = projects.get(0);
+                }
+
                 for (Project p : projects) {
                     HBox card = new HBox(8);
                     card.setAlignment(Pos.CENTER_LEFT);
@@ -198,10 +209,6 @@ public class ProjectsView extends BorderPane {
                     });
 
                     projectsListContainer.getChildren().add(card);
-                }
-
-                if (selectedProject == null && !projects.isEmpty()) {
-                    selectedProject = projects.get(0);
                 }
             }
 

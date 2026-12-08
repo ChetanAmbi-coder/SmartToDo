@@ -54,9 +54,9 @@ public class PomodoroService {
     }
 
     public void setDurations(int focusMins, int shortBreakMins, int longBreakMins) {
-        this.focusDuration = focusMins * 60;
-        this.shortBreakDuration = shortBreakMins * 60;
-        this.longBreakDuration = longBreakMins * 60;
+        this.focusDuration = Math.max(1, focusMins) * 60;
+        this.shortBreakDuration = Math.max(1, shortBreakMins) * 60;
+        this.longBreakDuration = Math.max(1, longBreakMins) * 60;
         if (currentState == State.IDLE) {
             reset();
         }
@@ -169,7 +169,7 @@ public class PomodoroService {
             for (PomodoroListener l : listeners) {
                 l.onSessionCompleted(session);
                 l.onStateChanged(currentState, currentType);
-                l.onTick(remainingSeconds, 1.0);
+                l.onTick(remainingSeconds, 0.0);
             }
         });
     }
@@ -233,6 +233,11 @@ public class PomodoroService {
 
     public int getRemainingSeconds() {
         return remainingSeconds;
+    }
+
+    public double getProgress() {
+        int target = getTargetDuration();
+        return target > 0 ? (double) (target - remainingSeconds) / target : 0.0;
     }
 
     public int getCompletedFocusCount() {
