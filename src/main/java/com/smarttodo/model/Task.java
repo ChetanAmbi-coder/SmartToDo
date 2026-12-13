@@ -23,6 +23,8 @@ public class Task {
     private LocalDateTime reminderDateTime;
     private RepeatFrequency repeatFrequency;
     private String notes;
+    private String learningObjective;
+    private String contentHash;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private LocalDateTime completedAt;
@@ -33,6 +35,11 @@ public class Task {
     private Project project;
     private Category category;
     private boolean inMyDay;
+
+    // Kinetra AI verification metadata (populated from task_verifications / assessments)
+    private VerificationStatus verificationStatus = VerificationStatus.UNVERIFIED;
+    private Double lastAssessmentScore;
+    private int assessmentAttempts;
 
     // Transient fields for Smart Priority Engine
     private double recommendationScore;
@@ -219,6 +226,50 @@ public class Task {
 
     public void setNotes(String notes) {
         this.notes = notes;
+    }
+
+    public String getLearningObjective() {
+        return learningObjective;
+    }
+
+    public void setLearningObjective(String learningObjective) {
+        this.learningObjective = learningObjective;
+    }
+
+    public String getContentHash() {
+        return contentHash;
+    }
+
+    public void setContentHash(String contentHash) {
+        this.contentHash = contentHash;
+    }
+
+    public VerificationStatus getVerificationStatus() {
+        return verificationStatus;
+    }
+
+    public void setVerificationStatus(VerificationStatus verificationStatus) {
+        this.verificationStatus = verificationStatus != null ? verificationStatus : VerificationStatus.UNVERIFIED;
+    }
+
+    public Double getLastAssessmentScore() {
+        return lastAssessmentScore;
+    }
+
+    public void setLastAssessmentScore(Double lastAssessmentScore) {
+        this.lastAssessmentScore = lastAssessmentScore;
+    }
+
+    public int getAssessmentAttempts() {
+        return assessmentAttempts;
+    }
+
+    public void setAssessmentAttempts(int assessmentAttempts) {
+        this.assessmentAttempts = assessmentAttempts;
+    }
+
+    public boolean isVerified() {
+        return verificationStatus == VerificationStatus.VERIFIED;
     }
 
     public LocalDateTime getCreatedAt() {

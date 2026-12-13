@@ -1,12 +1,15 @@
 package com.smarttodo.view;
 
+import com.smarttodo.config.AIConfig;
 import com.smarttodo.config.ThemeManager;
 import com.smarttodo.database.DatabaseManager;
 import com.smarttodo.model.Task;
+import com.smarttodo.model.TaskStatus;
 import com.smarttodo.notification.NotificationManager;
 import com.smarttodo.repository.FocusSessionRepository;
 import com.smarttodo.repository.TaskRepository;
 import com.smarttodo.service.*;
+import com.smarttodo.util.VerificationRequiredException;
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.layout.BorderPane;
@@ -31,6 +34,9 @@ public class MainLayout extends StackPane {
     private final ThemeManager themeManager;
     private final TaskRepository taskRepository;
     private final FocusSessionRepository focusSessionRepository;
+    private final AIAssessmentService aiAssessmentService;
+    private final TaskVerificationService taskVerificationService;
+    private final AIConfig aiConfig;
 
     private final BorderPane rootBorderPane = new BorderPane();
     private final SidebarView sidebarView;
@@ -43,6 +49,8 @@ public class MainLayout extends StackPane {
     private TaskListView allTasksView;
     private TaskListView importantView;
     private TaskListView upcomingView;
+    private TaskListView overdueView;
+    private TaskListView completedView;
     private CalendarView calendarView;
     private ProjectsView projectsView;
     private FocusModeView focusModeView;
@@ -63,7 +71,10 @@ public class MainLayout extends StackPane {
                       SettingsService settingsService,
                       ThemeManager themeManager,
                       TaskRepository taskRepository,
-                      FocusSessionRepository focusSessionRepository) {
+                      FocusSessionRepository focusSessionRepository,
+                      AIAssessmentService aiAssessmentService,
+                      TaskVerificationService taskVerificationService,
+                      AIConfig aiConfig) {
         this.primaryStage = primaryStage;
         this.databaseManager = databaseManager;
         this.taskService = taskService;
@@ -77,6 +88,9 @@ public class MainLayout extends StackPane {
         this.themeManager = themeManager;
         this.taskRepository = taskRepository;
         this.focusSessionRepository = focusSessionRepository;
+        this.aiAssessmentService = aiAssessmentService;
+        this.taskVerificationService = taskVerificationService;
+        this.aiConfig = aiConfig;
 
         getStyleClass().add("main-container");
 
@@ -117,6 +131,8 @@ public class MainLayout extends StackPane {
             case ALL_TASKS -> showAllTasks();
             case IMPORTANT -> showImportant();
             case UPCOMING -> showUpcoming();
+            case OVERDUE -> showOverdue();
+            case COMPLETED -> showCompleted();
             case CALENDAR -> showCalendar();
             case PROJECTS -> showProjects();
             case FOCUS_MODE -> showFocusMode();
@@ -230,6 +246,42 @@ public class MainLayout extends StackPane {
         rootBorderPane.setCenter(upcomingView);
     }
 
+    private void showOverdue() {
+        if (overdueView == null) {
+            overdueView = new TaskListView(
+                    TaskListView.ViewType.OVERDUE,
+                    taskService, projectService, categoryService, searchFilterService,
+                    this::openEditTaskDialog,
+                    this::handleToggleComplete,
+                    this::handleToggleImportant,
+                    this::handleToggleMyDay,
+                    this::handleDeleteTask,
+                    this::openCreateTaskDialog
+            );
+        } else {
+            overdueView.refresh();
+        }
+        rootBorderPane.setCenter(overdueView);
+    }
+
+    private void showCompleted() {
+        if (completedView == null) {
+            completedView = new TaskListView(
+                    TaskListView.ViewType.COMPLETED,
+                    taskService, projectService, categoryService, searchFilterService,
+                    this::openEditTaskDialog,
+                    this::handleToggleComplete,
+                    this::handleToggleImportant,
+                    this::handleToggleMyDay,
+                    this::handleDeleteTask,
+                    this::openCreateTaskDialog
+            );
+        } else {
+            completedView.refresh();
+        }
+        rootBorderPane.setCenter(completedView);
+    }
+
     private void showCalendar() {
         if (calendarView == null) {
             calendarView = new CalendarView(taskService, this::openEditTaskDialog);
@@ -277,7 +329,7 @@ public class MainLayout extends StackPane {
         if (settingsView == null) {
             settingsView = new SettingsView(
                     settingsService, themeManager, pomodoroService,
-                    taskService, projectService, databaseManager
+                    taskService, projectService, databaseManager, aiConfig
             );
         }
         rootBorderPane.setCenter(settingsView);
@@ -295,7 +347,8 @@ public class MainLayout extends StackPane {
                 null,
                 projectService,
                 categoryService,
-                settingsService.getDefaultPriority()
+                settingsService.getDefaultPriority(),
+                aiAssessmentService
         );
         Optional<Task> result = dialog.showDialogAndWait();
         result.ifPresent(task -> {
@@ -321,16 +374,38 @@ public class MainLayout extends StackPane {
             // Load full details including subtasks
             Optional<Task> fullTaskOpt = taskService.getTaskWithSubtasks(task.getId());
             Task target = fullTaskOpt.orElse(task);
+            boolean wasVerified = target.isVerified();
 
-            TaskDialog dialog = new TaskDialog(primaryStage, target, projectService, categoryService);
+            TaskDialog dialog = new TaskDialog(
+                    primaryStage,
+                    target,
+                    projectService,
+                    categoryService,
+                    target.getPriority(),
+                    aiAssessmentService
+            );
             Optional<Task> result = dialog.showDialogAndWait();
             result.ifPresent(updated -> {
                 try {
                     taskService.updateTask(updated);
+                    if (wasVerified && !taskVerificationService.isTaskVerifiedForCurrentContent(updated.getId())) {
+                        NotificationManager.getInstance().showNotification(
+                                "Re-verification Required",
+                                "Task content changed, so Kinetra AI verification was reset.",
+                                com.smarttodo.components.ToastNotification.Type.WARNING
+                        );
+                    } else {
+                        NotificationManager.getInstance().showNotification(
+                                "Task Updated",
+                                "Changes saved to \"" + updated.getTitle() + "\".",
+                                com.smarttodo.components.ToastNotification.Type.INFO
+                        );
+                    }
+                } catch (VerificationRequiredException vre) {
                     NotificationManager.getInstance().showNotification(
-                            "Task Updated",
-                            "Changes saved to \"" + updated.getTitle() + "\".",
-                            com.smarttodo.components.ToastNotification.Type.INFO
+                            "Verification Required",
+                            vre.getMessage(),
+                            com.smarttodo.components.ToastNotification.Type.WARNING
                     );
                 } catch (Exception e) {
                     NotificationManager.getInstance().showNotification(
@@ -351,13 +426,27 @@ public class MainLayout extends StackPane {
 
     private void handleToggleComplete(Task task) {
         try {
-            if (task.getStatus() == com.smarttodo.model.TaskStatus.COMPLETED) {
+            if (task.getStatus() == TaskStatus.COMPLETED) {
                 taskService.reopenTask(task.getId());
-            } else {
-                taskService.markComplete(task.getId());
+                return;
             }
+            if (taskVerificationService.isTaskVerifiedForCurrentContent(task.getId())) {
+                taskVerificationService.authorizeAndCompleteTask(task.getId());
+                return;
+            }
+            // Intercept completion and open Kinetra AI Assessment window
+            Task fullTask = taskService.getTaskWithSubtasks(task.getId()).orElse(task);
+            KinetraAssessmentDialog assessmentDialog = new KinetraAssessmentDialog(
+                    primaryStage, fullTask, aiAssessmentService
+            );
+            assessmentDialog.showAndWait();
+            handleDataChanged();
         } catch (SQLException e) {
-            e.printStackTrace();
+            NotificationManager.getInstance().showNotification(
+                    "Verification Error",
+                    e.getMessage(),
+                    com.smarttodo.components.ToastNotification.Type.ERROR
+            );
         }
     }
 
@@ -399,6 +488,8 @@ public class MainLayout extends StackPane {
             if (allTasksView != null) allTasksView.refresh();
             if (importantView != null) importantView.refresh();
             if (upcomingView != null) upcomingView.refresh();
+            if (overdueView != null) overdueView.refresh();
+            if (completedView != null) completedView.refresh();
             if (calendarView != null) calendarView.refresh();
             if (projectsView != null) projectsView.refresh();
             if (focusModeView != null) focusModeView.refresh();

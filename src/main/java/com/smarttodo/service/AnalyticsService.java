@@ -2,10 +2,11 @@ package com.smarttodo.service;
 
 import com.smarttodo.model.Project;
 import com.smarttodo.model.Task;
-import com.smarttodo.model.TaskStatus;
+import com.smarttodo.repository.AssessmentRepository;
 import com.smarttodo.repository.FocusSessionRepository;
 import com.smarttodo.repository.ProjectRepository;
 import com.smarttodo.repository.TaskRepository;
+import com.smarttodo.repository.TaskVerificationRepository;
 
 import java.sql.SQLException;
 import java.time.DayOfWeek;
@@ -35,18 +36,40 @@ public class AnalyticsService {
         public Map<String, Integer> projectDistribution = new LinkedHashMap<>();
         public Map<String, Integer> categoryDistribution = new LinkedHashMap<>();
         public Map<String, Integer> priorityDistribution = new LinkedHashMap<>();
+
+        // Kinetra AI Assessment & Verification Metrics (kept separate from task completion rate)
+        public int totalVerifiedTasks;
+        public int successfulAssessments;
+        public int failedAssessmentAttempts;
+        public int totalAssessmentAttempts;
+        public double averageAssessmentScore;
+        public double verificationSuccessRate;
+        public int tasksAwaitingVerification;
+        public Map<LocalDate, Double> dailyAverageAssessmentScores = new LinkedHashMap<>();
     }
 
     private final TaskRepository taskRepository;
     private final ProjectRepository projectRepository;
     private final FocusSessionRepository focusSessionRepository;
+    private final AssessmentRepository assessmentRepository;
+    private final TaskVerificationRepository verificationRepository;
 
     public AnalyticsService(TaskRepository taskRepository,
                             ProjectRepository projectRepository,
                             FocusSessionRepository focusSessionRepository) {
+        this(taskRepository, projectRepository, focusSessionRepository, null, null);
+    }
+
+    public AnalyticsService(TaskRepository taskRepository,
+                            ProjectRepository projectRepository,
+                            FocusSessionRepository focusSessionRepository,
+                            AssessmentRepository assessmentRepository,
+                            TaskVerificationRepository verificationRepository) {
         this.taskRepository = taskRepository;
         this.projectRepository = projectRepository;
         this.focusSessionRepository = focusSessionRepository;
+        this.assessmentRepository = assessmentRepository;
+        this.verificationRepository = verificationRepository;
     }
 
     public AnalyticsData getAnalyticsData() throws SQLException {
@@ -109,6 +132,20 @@ public class AnalyticsService {
 
             String catName = t.getCategory() != null ? t.getCategory().getName() : "Uncategorized";
             data.categoryDistribution.put(catName, data.categoryDistribution.getOrDefault(catName, 0) + 1);
+        }
+
+        // Kinetra AI verification & assessment analytics
+        if (assessmentRepository != null && verificationRepository != null) {
+            data.totalVerifiedTasks = verificationRepository.countVerifiedTasks();
+            data.tasksAwaitingVerification = verificationRepository.countTasksAwaitingVerification();
+            data.totalAssessmentAttempts = assessmentRepository.countSubmittedAssessments();
+            data.successfulAssessments = assessmentRepository.countPassedAssessments();
+            data.failedAssessmentAttempts = assessmentRepository.countFailedAssessments();
+            data.averageAssessmentScore = assessmentRepository.getAverageScorePercentage();
+            data.verificationSuccessRate = data.totalAssessmentAttempts > 0
+                    ? ((double) data.successfulAssessments / data.totalAssessmentAttempts) * 100.0
+                    : 0.0;
+            data.dailyAverageAssessmentScores = assessmentRepository.getDailyAverageScores(today.minusDays(6), today);
         }
 
         return data;

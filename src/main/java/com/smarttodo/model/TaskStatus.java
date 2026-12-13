@@ -25,8 +25,12 @@ public enum TaskStatus {
         if (value == null || value.trim().isEmpty()) {
             return TODO;
         }
+        String normalized = value.trim().toUpperCase();
+        if ("PENDING".equals(normalized)) {
+            return TODO;
+        }
         try {
-            return TaskStatus.valueOf(value.trim().toUpperCase());
+            return TaskStatus.valueOf(normalized);
         } catch (IllegalArgumentException e) {
             for (TaskStatus s : values()) {
                 if (s.displayName.equalsIgnoreCase(value.trim())) {

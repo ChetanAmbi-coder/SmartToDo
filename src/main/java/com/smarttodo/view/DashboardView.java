@@ -34,7 +34,14 @@ public class DashboardView extends ScrollPane {
     private final StatCard todayCard = new StatCard("DUE TODAY", "0", "Scheduled for today", "#F59E0B");
     private final StatCard overdueCard = new StatCard("OVERDUE", "0", "Needs attention", "#EF4444");
     private final StatCard focusCard = new StatCard("FOCUS TODAY", "0 min", "Pomodoro tracked", "#8B5CF6");
-    private final StatCard weeklyRateCard = new StatCard("COMPLETION", "0%", "Active vs completed", "#06B6D4");
+    private final StatCard weeklyRateCard = new StatCard("COMPLETION", "0%", "Tasks completed", "#06B6D4");
+
+    // Kinetra AI Verification Stat Cards (separate from task completion rate)
+    private final StatCard verifiedTasksCard = new StatCard("VERIFIED TASKS", "0", "Knowledge verified", "#10B981");
+    private final StatCard verificationRateCard = new StatCard("VERIFY PASS RATE", "0%", "Passed vs attempted", "#3B82F6");
+    private final StatCard avgScoreCard = new StatCard("AVG AI SCORE", "0%", "Across assessments", "#8B5CF6");
+    private final StatCard awaitingVerifyCard = new StatCard("AWAITING VERIFY", "0", "Active unverified", "#F59E0B");
+    private final Label kinetraSummaryLabel = new Label();
 
     // Sections
     private final VBox todayTasksContainer = new VBox(8);
@@ -89,6 +96,26 @@ public class DashboardView extends ScrollPane {
         productivitySummaryLabel.setWrapText(true);
         productivitySummaryLabel.setStyle("-fx-text-fill: -color-text-secondary; -fx-font-size: 13px;");
         summaryCard.getChildren().addAll(summaryTitle, productivitySummaryLabel);
+
+        // Kinetra AI Verification Intelligence Section
+        VBox kinetraCard = new VBox(12);
+        kinetraCard.getStyleClass().add("card");
+        HBox kinetraTitleRow = new HBox(8);
+        kinetraTitleRow.setAlignment(Pos.CENTER_LEFT);
+        Label kinetraPill = new Label("KINETRA AI");
+        kinetraPill.getStyleClass().add("kinetra-brand-pill");
+        Label kinetraTitle = new Label("Knowledge Verification & Learning Intelligence");
+        kinetraTitle.getStyleClass().add("card-title");
+        kinetraTitleRow.getChildren().addAll(kinetraPill, kinetraTitle);
+
+        kinetraSummaryLabel.setWrapText(true);
+        kinetraSummaryLabel.setStyle("-fx-text-fill: -color-text-secondary; -fx-font-size: 12px;");
+
+        FlowPane kinetraStatsPane = new FlowPane();
+        kinetraStatsPane.setHgap(16);
+        kinetraStatsPane.setVgap(16);
+        kinetraStatsPane.getChildren().addAll(verifiedTasksCard, verificationRateCard, avgScoreCard, awaitingVerifyCard);
+        kinetraCard.getChildren().addAll(kinetraTitleRow, kinetraSummaryLabel, kinetraStatsPane);
 
         // Section D: Smart Recommended Tasks
         VBox recCard = new VBox(12);
@@ -161,6 +188,7 @@ public class DashboardView extends ScrollPane {
                 headerBox,
                 statsPane,
                 summaryCard,
+                kinetraCard,
                 recCard,
                 middleRow,
                 chartsRow,
@@ -182,6 +210,18 @@ public class DashboardView extends ScrollPane {
             overdueCard.setValue(String.valueOf(data.overdueTasks));
             focusCard.setValue(data.todayFocusMinutes + " min");
             weeklyRateCard.setValue(String.format("%.0f%%", data.completionPercentage));
+
+            // Kinetra AI Metrics
+            verifiedTasksCard.setValue(String.valueOf(data.totalVerifiedTasks));
+            verificationRateCard.setValue(String.format("%.0f%%", data.verificationSuccessRate));
+            avgScoreCard.setValue(String.format("%.0f%%", data.averageAssessmentScore));
+            awaitingVerifyCard.setValue(String.valueOf(data.tasksAwaitingVerification));
+            kinetraSummaryLabel.setText(String.format(
+                    "%d assessment%s passed • %d failed attempt%s • %d task%s awaiting knowledge verification.",
+                    data.successfulAssessments, data.successfulAssessments == 1 ? "" : "s",
+                    data.failedAssessmentAttempts, data.failedAssessmentAttempts == 1 ? "" : "s",
+                    data.tasksAwaitingVerification, data.tasksAwaitingVerification == 1 ? "" : "s"
+            ));
 
             // Productivity Summary
             int totalActive = data.activeTasks;

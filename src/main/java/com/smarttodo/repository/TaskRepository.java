@@ -2,6 +2,7 @@ package com.smarttodo.repository;
 
 import com.smarttodo.database.DatabaseManager;
 import com.smarttodo.model.*;
+import com.smarttodo.util.TaskContentHasher;
 
 import java.sql.*;
 import java.time.LocalDate;
@@ -29,14 +30,16 @@ public class TaskRepository {
                 title, description, priority, status, is_important,
                 project_id, category_id, start_date, due_date, due_time,
                 estimated_duration, reminder_date_time, repeat_frequency, notes,
+                learning_objective, content_hash,
                 created_at, updated_at, completed_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """;
 
         Connection conn = databaseManager.getConnection();
         LocalDateTime now = LocalDateTime.now();
         task.setCreatedAt(now);
         task.setUpdatedAt(now);
+        task.setContentHash(TaskContentHasher.computeHash(task));
 
         try (PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             stmt.setString(1, task.getTitle());
@@ -64,9 +67,11 @@ public class TaskRepository {
             stmt.setString(12, task.getReminderDateTime() != null ? task.getReminderDateTime().format(DATE_TIME_FORMATTER) : null);
             stmt.setString(13, (task.getRepeatFrequency() != null ? task.getRepeatFrequency() : RepeatFrequency.NONE).name());
             stmt.setString(14, task.getNotes());
-            stmt.setString(15, now.format(DATE_TIME_FORMATTER));
-            stmt.setString(16, now.format(DATE_TIME_FORMATTER));
-            stmt.setString(17, task.getCompletedAt() != null ? task.getCompletedAt().format(DATE_TIME_FORMATTER) : null);
+            stmt.setString(15, task.getLearningObjective());
+            stmt.setString(16, task.getContentHash());
+            stmt.setString(17, now.format(DATE_TIME_FORMATTER));
+            stmt.setString(18, now.format(DATE_TIME_FORMATTER));
+            stmt.setString(19, task.getCompletedAt() != null ? task.getCompletedAt().format(DATE_TIME_FORMATTER) : null);
 
             stmt.executeUpdate();
 
@@ -85,6 +90,7 @@ public class TaskRepository {
                 title = ?, description = ?, priority = ?, status = ?, is_important = ?,
                 project_id = ?, category_id = ?, start_date = ?, due_date = ?, due_time = ?,
                 estimated_duration = ?, reminder_date_time = ?, repeat_frequency = ?, notes = ?,
+                learning_objective = ?, content_hash = ?,
                 updated_at = ?, completed_at = ?
             WHERE id = ?
         """;
@@ -92,6 +98,7 @@ public class TaskRepository {
         Connection conn = databaseManager.getConnection();
         LocalDateTime now = LocalDateTime.now();
         task.setUpdatedAt(now);
+        task.setContentHash(TaskContentHasher.computeHash(task));
 
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setString(1, task.getTitle());
@@ -119,9 +126,11 @@ public class TaskRepository {
             stmt.setString(12, task.getReminderDateTime() != null ? task.getReminderDateTime().format(DATE_TIME_FORMATTER) : null);
             stmt.setString(13, (task.getRepeatFrequency() != null ? task.getRepeatFrequency() : RepeatFrequency.NONE).name());
             stmt.setString(14, task.getNotes());
-            stmt.setString(15, now.format(DATE_TIME_FORMATTER));
-            stmt.setString(16, task.getCompletedAt() != null ? task.getCompletedAt().format(DATE_TIME_FORMATTER) : null);
-            stmt.setLong(17, task.getId());
+            stmt.setString(15, task.getLearningObjective());
+            stmt.setString(16, task.getContentHash());
+            stmt.setString(17, now.format(DATE_TIME_FORMATTER));
+            stmt.setString(18, task.getCompletedAt() != null ? task.getCompletedAt().format(DATE_TIME_FORMATTER) : null);
+            stmt.setLong(19, task.getId());
 
             stmt.executeUpdate();
         }
@@ -440,10 +449,14 @@ public class TaskRepository {
             SELECT t.*,
                    p.name AS project_name, p.color AS project_color, p.icon AS project_icon,
                    c.name AS category_name, c.color AS category_color, c.icon AS category_icon,
+                   tv.verification_status AS verification_status,
+                   (SELECT a.score_percentage FROM assessments a WHERE a.task_id = t.id AND a.status = 'SUBMITTED' ORDER BY a.attempt_number DESC LIMIT 1) AS last_assessment_score,
+                   (SELECT COUNT(*) FROM assessments a WHERE a.task_id = t.id AND a.status = 'SUBMITTED') AS assessment_attempts,
                    (SELECT COUNT(*) FROM my_day_entries md WHERE md.task_id = t.id AND md.entry_date = DATE('now', 'localtime')) > 0 AS in_my_day
             FROM tasks t
             LEFT JOIN projects p ON t.project_id = p.id
             LEFT JOIN categories c ON t.category_id = c.id
+            LEFT JOIN task_verifications tv ON tv.task_id = t.id
         """;
     }
 
@@ -502,6 +515,29 @@ public class TaskRepository {
 
         t.setRepeatFrequency(RepeatFrequency.fromString(rs.getString("repeat_frequency")));
         t.setNotes(rs.getString("notes"));
+
+        try {
+            t.setLearningObjective(rs.getString("learning_objective"));
+        } catch (SQLException ignored) {}
+
+        try {
+            t.setContentHash(rs.getString("content_hash"));
+        } catch (SQLException ignored) {}
+
+        try {
+            t.setVerificationStatus(VerificationStatus.fromString(rs.getString("verification_status")));
+        } catch (SQLException ignored) {}
+
+        try {
+            double score = rs.getDouble("last_assessment_score");
+            if (!rs.wasNull()) {
+                t.setLastAssessmentScore(score);
+            }
+        } catch (SQLException ignored) {}
+
+        try {
+            t.setAssessmentAttempts(rs.getInt("assessment_attempts"));
+        } catch (SQLException ignored) {}
 
         String createdStr = rs.getString("created_at");
         if (createdStr != null) {

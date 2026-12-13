@@ -3,8 +3,11 @@ package com.smarttodo.database;
 import java.io.File;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.HashSet;
+import java.util.Set;
 
 public class DatabaseManager {
     private static DatabaseManager instance;
@@ -166,6 +169,76 @@ public class DatabaseManager {
                 );
             """);
 
+            // 9. Kinetra AI: Assessments table
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS assessments (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    task_id INTEGER NOT NULL,
+                    attempt_number INTEGER NOT NULL,
+                    total_questions INTEGER NOT NULL,
+                    correct_answers INTEGER NOT NULL DEFAULT 0,
+                    score_percentage REAL NOT NULL DEFAULT 0.0,
+                    passed INTEGER NOT NULL DEFAULT 0,
+                    status TEXT NOT NULL DEFAULT 'IN_PROGRESS',
+                    learning_suggestions TEXT,
+                    task_content_hash TEXT,
+                    created_at TEXT NOT NULL,
+                    submitted_at TEXT,
+                    FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE
+                );
+            """);
+
+            // 10. Kinetra AI: Assessment Questions table
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS assessment_questions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    assessment_id INTEGER NOT NULL,
+                    question_index INTEGER NOT NULL DEFAULT 0,
+                    external_question_id TEXT,
+                    question_text TEXT NOT NULL,
+                    option_a TEXT NOT NULL,
+                    option_b TEXT NOT NULL,
+                    option_c TEXT NOT NULL,
+                    option_d TEXT NOT NULL,
+                    correct_answer TEXT NOT NULL,
+                    explanation TEXT NOT NULL,
+                    difficulty TEXT NOT NULL DEFAULT 'MEDIUM',
+                    topic TEXT,
+                    FOREIGN KEY (assessment_id) REFERENCES assessments(id) ON DELETE CASCADE
+                );
+            """);
+
+            // 11. Kinetra AI: Assessment Answers table
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS assessment_answers (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    assessment_id INTEGER NOT NULL,
+                    question_id INTEGER NOT NULL,
+                    selected_answer TEXT,
+                    is_correct INTEGER NOT NULL DEFAULT 0,
+                    FOREIGN KEY (assessment_id) REFERENCES assessments(id) ON DELETE CASCADE,
+                    FOREIGN KEY (question_id) REFERENCES assessment_questions(id) ON DELETE CASCADE
+                );
+            """);
+
+            // 12. Kinetra AI: Task Verifications table
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS task_verifications (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    task_id INTEGER NOT NULL UNIQUE,
+                    assessment_id INTEGER,
+                    verification_status TEXT NOT NULL DEFAULT 'UNVERIFIED',
+                    verified_content_hash TEXT,
+                    verified_at TEXT,
+                    updated_at TEXT NOT NULL,
+                    FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE,
+                    FOREIGN KEY (assessment_id) REFERENCES assessments(id) ON DELETE SET NULL
+                );
+            """);
+
+            // Safe schema migrations for existing tasks table
+            migrateTasksTable(conn);
+
             // Indexes for fast querying
             stmt.execute("CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);");
             stmt.execute("CREATE INDEX IF NOT EXISTS idx_tasks_due_date ON tasks(due_date);");
@@ -174,6 +247,10 @@ public class DatabaseManager {
             stmt.execute("CREATE INDEX IF NOT EXISTS idx_subtasks_task ON subtasks(task_id);");
             stmt.execute("CREATE INDEX IF NOT EXISTS idx_my_day_date ON my_day_entries(entry_date);");
             stmt.execute("CREATE INDEX IF NOT EXISTS idx_reminders_trigger ON reminders(is_triggered, is_dismissed);");
+            stmt.execute("CREATE INDEX IF NOT EXISTS idx_assessments_task ON assessments(task_id);");
+            stmt.execute("CREATE INDEX IF NOT EXISTS idx_assessment_questions_assessment ON assessment_questions(assessment_id);");
+            stmt.execute("CREATE INDEX IF NOT EXISTS idx_assessment_answers_assessment ON assessment_answers(assessment_id);");
+            stmt.execute("CREATE INDEX IF NOT EXISTS idx_task_verifications_status ON task_verifications(verification_status);");
 
             // Seed default categories
             seedDefaultCategories(conn);
@@ -183,6 +260,24 @@ public class DatabaseManager {
 
         } catch (SQLException e) {
             throw new RuntimeException("Failed to initialize database: " + e.getMessage(), e);
+        }
+    }
+
+    private void migrateTasksTable(Connection conn) throws SQLException {
+        Set<String> existingColumns = new HashSet<>();
+        try (Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery("PRAGMA table_info(tasks)")) {
+            while (rs.next()) {
+                existingColumns.add(rs.getString("name").toLowerCase());
+            }
+        }
+        try (Statement stmt = conn.createStatement()) {
+            if (!existingColumns.contains("learning_objective")) {
+                stmt.execute("ALTER TABLE tasks ADD COLUMN learning_objective TEXT;");
+            }
+            if (!existingColumns.contains("content_hash")) {
+                stmt.execute("ALTER TABLE tasks ADD COLUMN content_hash TEXT;");
+            }
         }
     }
 

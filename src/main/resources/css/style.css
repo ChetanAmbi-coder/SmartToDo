@@ -387,3 +387,51 @@
 .default-color1.chart-bar { -fx-bar-fill: -color-success; }
 .default-color2.chart-bar { -fx-bar-fill: -color-purple; }
 .default-color3.chart-bar { -fx-bar-fill: -color-warning; }
+
+/* --------------------------------------------------------------------------
+   KINETRA AI VERIFICATION & ASSESSMENT STYLING
+   -------------------------------------------------------------------------- */
+.kinetra-brand-pill {
+    -fx-background-color: -color-accent;
+    -fx-text-fill: white;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-padding: 3 8 3 8;
+    -fx-background-radius: 6px;
+}
+
+.kinetra-option-card {
+    -fx-background-color: -color-bg-input;
+    -fx-border-color: -color-border;
+    -fx-border-width: 1px;
+    -fx-border-radius: 8px;
+    -fx-background-radius: 8px;
+    -fx-padding: 12 14 12 14;
+    -fx-cursor: hand;
+}
+
+.kinetra-option-card:hover {
+    -fx-background-color: -color-bg-card-hover;
+    -fx-border-color: -color-accent;
+}
+
+.kinetra-option-selected {
+    -fx-background-color: -color-accent-subtle;
+    -fx-border-color: -color-accent;
+    -fx-border-width: 1.5px;
+}
+
+.badge-verified {
+    -fx-background-color: rgba(16, 185, 129, 0.18);
+    -fx-text-fill: #10B981;
+}
+
+.badge-awaiting {
+    -fx-background-color: rgba(59, 130, 246, 0.15);
+    -fx-text-fill: #60A5FA;
+}
+
+.badge-verification-failed {
+    -fx-background-color: rgba(245, 158, 11, 0.2);
+    -fx-text-fill: #F59E0B;
+}

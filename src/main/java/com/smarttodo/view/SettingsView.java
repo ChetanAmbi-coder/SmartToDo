@@ -1,5 +1,6 @@
 package com.smarttodo.view;
 
+import com.smarttodo.config.AIConfig;
 import com.smarttodo.config.ThemeManager;
 import com.smarttodo.database.DatabaseManager;
 import com.smarttodo.model.Priority;
@@ -25,6 +26,7 @@ public class SettingsView extends ScrollPane {
     private final TaskService taskService;
     private final ProjectService projectService;
     private final DatabaseManager databaseManager;
+    private final AIConfig aiConfig;
 
     private final ToggleGroup themeGroup = new ToggleGroup();
     private final RadioButton darkRadio = new RadioButton("Dark Navy (Modern Slate)");
@@ -44,12 +46,23 @@ public class SettingsView extends ScrollPane {
                         TaskService taskService,
                         ProjectService projectService,
                         DatabaseManager databaseManager) {
+        this(settingsService, themeManager, pomodoroService, taskService, projectService, databaseManager, new AIConfig());
+    }
+
+    public SettingsView(SettingsService settingsService,
+                        ThemeManager themeManager,
+                        PomodoroService pomodoroService,
+                        TaskService taskService,
+                        ProjectService projectService,
+                        DatabaseManager databaseManager,
+                        AIConfig aiConfig) {
         this.settingsService = settingsService;
         this.themeManager = themeManager;
         this.pomodoroService = pomodoroService;
         this.taskService = taskService;
         this.projectService = projectService;
         this.databaseManager = databaseManager;
+        this.aiConfig = aiConfig != null ? aiConfig : new AIConfig();
 
         setFitToWidth(true);
         setStyle("-fx-background-color: transparent; -fx-background: transparent;");
@@ -188,7 +201,26 @@ public class SettingsView extends ScrollPane {
 
         storageCard.getChildren().addAll(storageTitle, dbPathLabel, sampleBox);
 
-        content.getChildren().addAll(headerBox, themeCard, defaultsCard, pomoCard, notifCard, storageCard);
+        // Section 6: Kinetra AI Provider Status (read-only from environment variables; secrets never stored in SQLite)
+        VBox aiCard = new VBox(10);
+        aiCard.getStyleClass().add("card");
+        Label aiTitle = new Label("🧠 Kinetra AI Engine Configuration");
+        aiTitle.getStyleClass().add("card-title");
+
+        Label aiStatusLabel = new Label(aiConfig.getConfigurationSummary());
+        aiStatusLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: " +
+                (aiConfig.isConfigured() ? "-color-success;" : "-color-warning;"));
+
+        Label aiEnvHint = new Label(
+                "Configured securely via environment variables (API keys are never stored in SQLite):\n" +
+                "• KINETRA_AI_PROVIDER (openai | gemini)  • KINETRA_AI_API_KEY (or OPENAI_API_KEY / GEMINI_API_KEY)\n" +
+                "• KINETRA_AI_MODEL  • KINETRA_AI_BASE_URL  • KINETRA_AI_TIMEOUT_SECONDS"
+        );
+        aiEnvHint.setWrapText(true);
+        aiEnvHint.setStyle("-fx-text-fill: -color-text-muted; -fx-font-size: 11px;");
+        aiCard.getChildren().addAll(aiTitle, aiStatusLabel, aiEnvHint);
+
+        content.getChildren().addAll(headerBox, themeCard, defaultsCard, pomoCard, notifCard, storageCard, aiCard);
         setContent(content);
     }
 

@@ -26,6 +26,8 @@ public class SidebarView extends VBox {
         ALL_TASKS("All Tasks", "📋"),
         IMPORTANT("Important", "⭐"),
         UPCOMING("Upcoming", "⏰"),
+        OVERDUE("Overdue", "⚠"),
+        COMPLETED("Completed", "✓"),
         CALENDAR("Calendar", "📅"),
         PROJECTS("Projects", "📁"),
         FOCUS_MODE("Focus Mode", "⏱"),
@@ -71,14 +73,14 @@ public class SidebarView extends VBox {
         brandBox.setAlignment(Pos.CENTER_LEFT);
         brandBox.setPadding(new Insets(8, 8, 20, 8));
 
-        Label logoIcon = new Label("✓");
-        logoIcon.setStyle("-fx-background-color: -color-accent; -fx-text-fill: white; -fx-background-radius: 8px; -fx-padding: 4 8 4 8; -fx-font-weight: bold; -fx-font-size: 16px;");
+        Label logoIcon = new Label("K");
+        logoIcon.setStyle("-fx-background-color: -color-accent; -fx-text-fill: white; -fx-background-radius: 8px; -fx-padding: 4 10 4 10; -fx-font-weight: bold; -fx-font-size: 16px;");
 
         VBox brandText = new VBox(0);
-        Label titleLbl = new Label("SmartToDo");
+        Label titleLbl = new Label("KINETRA AI");
         titleLbl.setStyle("-fx-font-weight: bold; -fx-font-size: 16px; -fx-text-fill: -color-text-primary;");
-        Label versionLbl = new Label("DESKTOP v1.0");
-        versionLbl.setStyle("-fx-font-size: 9px; -fx-font-weight: bold; -fx-text-fill: -color-text-muted; -fx-letter-spacing: 1px;");
+        Label versionLbl = new Label("VERIFY & MASTER");
+        versionLbl.setStyle("-fx-font-size: 9px; -fx-font-weight: bold; -fx-text-fill: -color-accent; -fx-letter-spacing: 1px;");
         brandText.getChildren().addAll(titleLbl, versionLbl);
 
         brandBox.getChildren().addAll(logoIcon, brandText);
@@ -96,6 +98,8 @@ public class SidebarView extends VBox {
         createNavButton(NavItem.ALL_TASKS);
         createNavButton(NavItem.IMPORTANT);
         createNavButton(NavItem.UPCOMING);
+        createNavButton(NavItem.OVERDUE);
+        createNavButton(NavItem.COMPLETED);
         createNavButton(NavItem.CALENDAR);
 
         addSectionHeader("WORKSPACE");
@@ -183,6 +187,9 @@ public class SidebarView extends VBox {
 
             int upcomingCount = taskRepository.findUpcomingTasks(today, today.plusDays(7)).size();
             updateBadge(NavItem.UPCOMING, upcomingCount);
+
+            int overdueCount = taskRepository.countOverdue(today);
+            updateBadge(NavItem.OVERDUE, overdueCount);
 
             int activeCount = taskRepository.countActive();
             updateBadge(NavItem.ALL_TASKS, activeCount);

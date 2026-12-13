@@ -2,6 +2,7 @@ package com.smarttodo.components;
 
 import com.smarttodo.model.Task;
 import com.smarttodo.model.TaskStatus;
+import com.smarttodo.model.VerificationStatus;
 import javafx.geometry.Pos;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
@@ -57,11 +58,13 @@ public class TaskCard extends HBox {
                 (task.getPriority() != null ? task.getPriority().getColorHex() : "#3B82F6") +
                 "; -fx-background-radius: 2px;");
 
-        // Completion Checkbox
+        // Completion Checkbox — never directly marks unverified tasks complete
         CheckBox checkBox = new CheckBox();
         checkBox.setSelected(task.getStatus() == TaskStatus.COMPLETED);
         checkBox.setOnMouseClicked(javafx.event.Event::consume);
         checkBox.setOnAction(e -> {
+            // Keep checkbox state anchored to persisted status until verification succeeds
+            checkBox.setSelected(task.getStatus() == TaskStatus.COMPLETED);
             if (onToggleComplete != null) {
                 onToggleComplete.accept(task);
             }
@@ -167,6 +170,31 @@ public class TaskCard extends HBox {
             durBadge.getStyleClass().add("badge");
             durBadge.setStyle("-fx-background-color: -color-bg-input; -fx-text-fill: -color-text-muted;");
             badgeRow.getChildren().add(durBadge);
+        }
+
+        // Kinetra AI Verification Badge
+        Label verBadge = new Label();
+        verBadge.getStyleClass().add("badge");
+        VerificationStatus vStatus = task.getVerificationStatus();
+        if (vStatus == VerificationStatus.VERIFIED) {
+            String scoreTxt = task.getLastAssessmentScore() != null
+                    ? String.format(" (%.0f%%)", task.getLastAssessmentScore())
+                    : "";
+            verBadge.setText("✓ Verified" + scoreTxt);
+            verBadge.getStyleClass().add("badge-verified");
+            badgeRow.getChildren().add(verBadge);
+        } else if (vStatus == VerificationStatus.FAILED) {
+            verBadge.setText("↻ Retry Verification");
+            verBadge.getStyleClass().add("badge-verification-failed");
+            badgeRow.getChildren().add(verBadge);
+        } else if (vStatus == VerificationStatus.INVALIDATED) {
+            verBadge.setText("⚠ Re-verify Needed");
+            verBadge.getStyleClass().add("badge-verification-failed");
+            badgeRow.getChildren().add(verBadge);
+        } else if (task.getStatus() != TaskStatus.COMPLETED) {
+            verBadge.setText("🧠 Verify to Complete");
+            verBadge.getStyleClass().add("badge-awaiting");
+            badgeRow.getChildren().add(verBadge);
         }
 
         if (!badgeRow.getChildren().isEmpty()) {

@@ -23,8 +23,17 @@ public class AnalyticsView extends ScrollPane {
     private final StatCard totalFocusCard = new StatCard("TOTAL FOCUS TIME", "0 hrs", "Pomodoro tracked", "#F59E0B");
     private final StatCard overdueCard = new StatCard("OVERDUE TASKS", "0", "Attention required", "#EF4444");
 
+    // Kinetra AI Assessment & Verification Metrics
+    private final StatCard verifiedTasksCard = new StatCard("VERIFIED TASKS", "0", "Passed AI verification", "#10B981");
+    private final StatCard passedAssessmentsCard = new StatCard("PASSED ATTEMPTS", "0", "Successful assessments", "#3B82F6");
+    private final StatCard failedAssessmentsCard = new StatCard("FAILED ATTEMPTS", "0", "Retry opportunities", "#EF4444");
+    private final StatCard avgAssessmentScoreCard = new StatCard("AVG AI SCORE", "0%", "Mean assessment score", "#8B5CF6");
+    private final StatCard verificationRateCard = new StatCard("VERIFY SUCCESS RATE", "0%", "Assessment pass rate", "#06B6D4");
+    private final StatCard awaitingVerificationCard = new StatCard("AWAITING VERIFY", "0", "Pending verification", "#F59E0B");
+
     // Charts
     private final BarChart<String, Number> trendBarChart;
+    private final BarChart<String, Number> learningScoreBarChart;
     private final PieChart projectPieChart;
     private final PieChart priorityPieChart;
 
@@ -63,6 +72,33 @@ public class AnalyticsView extends ScrollPane {
         VBox trendBox = new VBox(8, trendBarChart);
         trendBox.getStyleClass().add("card");
 
+        // Kinetra AI Verification & Learning Progress Section
+        HBox kinetraHeader = new HBox(10);
+        kinetraHeader.setAlignment(Pos.CENTER_LEFT);
+        Label kinetraPill = new Label("KINETRA AI");
+        kinetraPill.getStyleClass().add("kinetra-brand-pill");
+        Label kinetraSectionTitle = new Label("Knowledge Verification & Learning Analytics");
+        kinetraSectionTitle.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: -color-text-primary;");
+        kinetraHeader.getChildren().addAll(kinetraPill, kinetraSectionTitle);
+
+        FlowPane kinetraMetricsPane = new FlowPane();
+        kinetraMetricsPane.setHgap(16);
+        kinetraMetricsPane.setVgap(16);
+        kinetraMetricsPane.getChildren().addAll(
+                verifiedTasksCard, passedAssessmentsCard, failedAssessmentsCard,
+                avgAssessmentScoreCard, verificationRateCard, awaitingVerificationCard
+        );
+
+        CategoryAxis scoreXAxis = new CategoryAxis();
+        NumberAxis scoreYAxis = new NumberAxis(0, 100, 25);
+        scoreYAxis.setMinorTickVisible(false);
+        learningScoreBarChart = new BarChart<>(scoreXAxis, scoreYAxis);
+        learningScoreBarChart.setTitle("Learning Progress — Daily Average Assessment Score % (Last 7 Days)");
+        learningScoreBarChart.setLegendVisible(false);
+        learningScoreBarChart.setPrefHeight(260);
+        VBox learningScoreBox = new VBox(8, learningScoreBarChart);
+        learningScoreBox.getStyleClass().add("card");
+
         // Charts Row: Project Distribution & Priority Breakdown
         HBox pieRow = new HBox(16);
         HBox.setHgrow(pieRow, Priority.ALWAYS);
@@ -83,7 +119,7 @@ public class AnalyticsView extends ScrollPane {
 
         pieRow.getChildren().addAll(projBox, prioBox);
 
-        content.getChildren().addAll(headerBox, metricsPane, trendBox, pieRow);
+        content.getChildren().addAll(headerBox, metricsPane, trendBox, kinetraHeader, kinetraMetricsPane, learningScoreBox, pieRow);
         setContent(content);
 
         refresh();
@@ -103,6 +139,14 @@ public class AnalyticsView extends ScrollPane {
             totalFocusCard.setValue(focusHours > 0 ? focusHours + "h " + focusMins + "m" : focusMins + "m");
             overdueCard.setValue(String.valueOf(data.overdueTasks));
 
+            // Kinetra AI metrics
+            verifiedTasksCard.setValue(String.valueOf(data.totalVerifiedTasks));
+            passedAssessmentsCard.setValue(String.valueOf(data.successfulAssessments));
+            failedAssessmentsCard.setValue(String.valueOf(data.failedAssessmentAttempts));
+            avgAssessmentScoreCard.setValue(String.format("%.1f%%", data.averageAssessmentScore));
+            verificationRateCard.setValue(String.format("%.1f%%", data.verificationSuccessRate));
+            awaitingVerificationCard.setValue(String.valueOf(data.tasksAwaitingVerification));
+
             // Trend Chart
             trendBarChart.getData().clear();
             XYChart.Series<String, Number> series = new XYChart.Series<>();
@@ -111,6 +155,14 @@ public class AnalyticsView extends ScrollPane {
                 series.getData().add(new XYChart.Data<>(date.format(dayFmt), count));
             });
             trendBarChart.getData().add(series);
+
+            // Learning Progress Chart
+            learningScoreBarChart.getData().clear();
+            XYChart.Series<String, Number> scoreSeries = new XYChart.Series<>();
+            data.dailyAverageAssessmentScores.forEach((date, avgScore) -> {
+                scoreSeries.getData().add(new XYChart.Data<>(date.format(dayFmt), avgScore));
+            });
+            learningScoreBarChart.getData().add(scoreSeries);
 
             // Project Pie Chart
             projectPieChart.getData().clear();

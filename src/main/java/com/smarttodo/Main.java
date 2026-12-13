@@ -1,5 +1,8 @@
 package com.smarttodo;
 
+import com.smarttodo.ai.AIProviderClient;
+import com.smarttodo.ai.AIProviderFactory;
+import com.smarttodo.config.AIConfig;
 import com.smarttodo.config.ThemeManager;
 import com.smarttodo.database.DatabaseManager;
 import com.smarttodo.notification.NotificationManager;
@@ -29,17 +32,37 @@ public class Main extends Application {
         ReminderRepository reminderRepository = new ReminderRepository(databaseManager);
         MyDayRepository myDayRepository = new MyDayRepository(databaseManager);
         SettingsRepository settingsRepository = new SettingsRepository(databaseManager);
+        AssessmentRepository assessmentRepository = new AssessmentRepository(databaseManager);
+        TaskVerificationRepository verificationRepository = new TaskVerificationRepository(databaseManager);
 
-        // 3. Initialize Domain Services & Engines
+        // 3. Initialize Kinetra AI & Domain Services
+        AIConfig aiConfig = new AIConfig();
+        AIProviderClient aiProviderClient = new AIProviderFactory(aiConfig).createClient();
+        AIQuestionGenerationService aiQuestionGenerationService = new AIQuestionGenerationService(aiProviderClient);
+        AssessmentScoringService assessmentScoringService = new AssessmentScoringService();
+        TaskVerificationService taskVerificationService = new TaskVerificationService(
+                databaseManager, taskRepository, verificationRepository, reminderRepository
+        );
+        AIAssessmentService aiAssessmentService = new AIAssessmentService(
+                databaseManager,
+                taskRepository,
+                assessmentRepository,
+                aiQuestionGenerationService,
+                assessmentScoringService,
+                taskVerificationService
+        );
+
         PriorityEngine priorityEngine = new PriorityEngine();
         TaskService taskService = new TaskService(
-                taskRepository, subtaskRepository, reminderRepository, myDayRepository, priorityEngine
+                taskRepository, subtaskRepository, reminderRepository, myDayRepository, priorityEngine, taskVerificationService
         );
+        aiAssessmentService.attachTaskService(taskService);
+
         ProjectService projectService = new ProjectService(projectRepository);
         CategoryService categoryService = new CategoryService(categoryRepository);
         MyDayService myDayService = new MyDayService(myDayRepository, taskRepository);
         AnalyticsService analyticsService = new AnalyticsService(
-                taskRepository, projectRepository, focusSessionRepository
+                taskRepository, projectRepository, focusSessionRepository, assessmentRepository, verificationRepository
         );
         pomodoroService = new PomodoroService(focusSessionRepository);
         SearchFilterService searchFilterService = new SearchFilterService(taskRepository);
@@ -81,7 +104,10 @@ public class Main extends Application {
                 settingsService,
                 themeManager,
                 taskRepository,
-                focusSessionRepository
+                focusSessionRepository,
+                aiAssessmentService,
+                taskVerificationService,
+                aiConfig
         );
 
         // 7. Setup JavaFX Scene & Stage
@@ -93,7 +119,7 @@ public class Main extends Application {
         }
         themeManager.setPrimaryScene(scene);
 
-        primaryStage.setTitle("SMART-TO-DO-LIST — Intelligent Desktop Productivity");
+        primaryStage.setTitle("KINETRA AI — Intelligent Task Verification & Productivity");
         primaryStage.setMinWidth(1000);
         primaryStage.setMinHeight(680);
         primaryStage.setScene(scene);

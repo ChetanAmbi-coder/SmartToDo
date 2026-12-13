@@ -6,6 +6,7 @@ import com.smarttodo.repository.ReminderRepository;
 import com.smarttodo.repository.SubtaskRepository;
 import com.smarttodo.repository.TaskRepository;
 import com.smarttodo.util.ValidationException;
+import com.smarttodo.util.VerificationRequiredException;
 
 import java.sql.SQLException;
 import java.time.LocalDate;
@@ -25,6 +26,7 @@ public class TaskService {
     private final ReminderRepository reminderRepository;
     private final MyDayRepository myDayRepository;
     private final PriorityEngine priorityEngine;
+    private TaskVerificationService verificationService;
 
     private final List<TaskChangeListener> changeListeners = new CopyOnWriteArrayList<>();
 
@@ -33,11 +35,31 @@ public class TaskService {
                        ReminderRepository reminderRepository,
                        MyDayRepository myDayRepository,
                        PriorityEngine priorityEngine) {
+        this(taskRepository, subtaskRepository, reminderRepository, myDayRepository, priorityEngine, null);
+    }
+
+    public TaskService(TaskRepository taskRepository,
+                       SubtaskRepository subtaskRepository,
+                       ReminderRepository reminderRepository,
+                       MyDayRepository myDayRepository,
+                       PriorityEngine priorityEngine,
+                       TaskVerificationService verificationService) {
         this.taskRepository = taskRepository;
         this.subtaskRepository = subtaskRepository;
         this.reminderRepository = reminderRepository;
         this.myDayRepository = myDayRepository;
         this.priorityEngine = priorityEngine;
+        this.verificationService = verificationService;
+        if (this.verificationService != null) {
+            this.verificationService.attachTaskService(this);
+        }
+    }
+
+    public void setVerificationService(TaskVerificationService verificationService) {
+        this.verificationService = verificationService;
+        if (this.verificationService != null) {
+            this.verificationService.attachTaskService(this);
+        }
     }
 
     public void addChangeListener(TaskChangeListener listener) {
@@ -90,6 +112,10 @@ public class TaskService {
 
     public Task createTask(Task task) throws SQLException {
         validateTask(task);
+        if (verificationService != null && task.getStatus() == TaskStatus.COMPLETED) {
+            throw new VerificationRequiredException(null,
+                    "New tasks cannot be created directly as COMPLETED without Kinetra AI verification.");
+        }
         Task created = taskRepository.create(task);
 
         // Save subtasks if present
@@ -120,6 +146,16 @@ public class TaskService {
 
         Optional<Task> previousOpt = task.getId() != null ? taskRepository.findById(task.getId()) : Optional.empty();
         TaskStatus previousStatus = previousOpt.map(Task::getStatus).orElse(null);
+
+        if (verificationService != null && previousOpt.isPresent()) {
+            boolean invalidated = verificationService.handlePotentialContentChange(previousOpt.get(), task);
+            if (!invalidated && task.getStatus() == TaskStatus.COMPLETED && previousStatus != TaskStatus.COMPLETED) {
+                if (!verificationService.isTaskVerifiedForCurrentContent(task.getId())) {
+                    throw new VerificationRequiredException(task.getId(),
+                            "Task cannot be marked COMPLETED without passing Kinetra AI verification.");
+                }
+            }
+        }
 
         if (task.getStatus() == TaskStatus.COMPLETED) {
             if (task.getCompletedAt() == null) {
@@ -177,6 +213,10 @@ public class TaskService {
     }
 
     public void markComplete(long taskId) throws SQLException {
+        if (verificationService != null) {
+            verificationService.authorizeAndCompleteTask(taskId);
+            return;
+        }
         Optional<Task> opt = taskRepository.findById(taskId);
         if (opt.isPresent()) {
             Task task = opt.get();
@@ -191,6 +231,22 @@ public class TaskService {
 
             notifyChange();
         }
+    }
+
+    public TaskVerificationService.BulkCompletionResult completeTasksBulk(List<Long> taskIds) throws SQLException {
+        if (verificationService != null) {
+            return verificationService.completeTasksBulk(taskIds);
+        }
+        TaskVerificationService.BulkCompletionResult result = new TaskVerificationService.BulkCompletionResult();
+        if (taskIds != null) {
+            for (Long id : taskIds) {
+                if (id != null) {
+                    markComplete(id);
+                    result.getCompletedTaskIds().add(id);
+                }
+            }
+        }
+        return result;
     }
 
     public void reopenTask(long taskId) throws SQLException {

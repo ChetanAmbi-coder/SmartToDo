@@ -1,6 +1,8 @@
-# SMART-TO-DO-LIST
+# KINETRA AI (Smart-To-Do-List)
 
-An intelligent, professional, dark-navy themed desktop task management application built entirely in **Java 21**, **JavaFX**, and **SQLite (JDBC)**.
+An intelligent, dark-navy themed desktop productivity and **AI-powered task-verification platform** built in **Java 21**, **JavaFX 21**, **SQLite (JDBC)**, and **Apache Maven**.
+
+**Central Philosophy:** *Don't just track what users complete. Verify what they understand.*
 
 ---
 
@@ -89,12 +91,37 @@ An intelligent, professional, dark-navy themed desktop task management applicati
 ### Database Tables:
 1. `projects`
 2. `categories`
-3. `tasks`
+3. `tasks` (migrated with `learning_objective`, `content_hash`)
 4. `subtasks`
 5. `focus_sessions`
 6. `reminders`
 7. `my_day_entries`
 8. `app_settings`
+9. `assessments`
+10. `assessment_questions`
+11. `assessment_answers`
+12. `task_verifications`
+
+---
+
+## 🧠 Kinetra AI Configuration (Environment Variables)
+
+Kinetra AI reads API credentials exclusively from environment variables (never hardcoded, never stored in SQLite):
+
+| Variable | Description | Default |
+|---|---|---|
+| `KINETRA_AI_PROVIDER` | AI provider adapter (`openai` for any OpenAI-compatible API, or `gemini`) | `openai` |
+| `KINETRA_AI_API_KEY` | API key (falls back to `OPENAI_API_KEY` or `GEMINI_API_KEY`) | *(required for live AI)* |
+| `KINETRA_AI_MODEL` | Model identifier | `gpt-4o-mini` / `gemini-2.5-flash` |
+| `KINETRA_AI_BASE_URL` | Endpoint URL override (for OpenAI-compatible gateways/Ollama) | OpenAI / Gemini default |
+| `KINETRA_AI_TIMEOUT_SECONDS` | HTTP timeout in seconds (5–120) | `30` |
+
+Example setup on Windows PowerShell before launching:
+```powershell
+$env:KINETRA_AI_PROVIDER = "openai"
+$env:KINETRA_AI_API_KEY = "your-api-key-here"
+.\mvn.cmd javafx:run
+```
 
 ---
 
@@ -149,13 +176,9 @@ Or on Windows:
 
 ## 🧪 Automated Test Suite
 
-The project includes 24 automated unit tests covering:
-- Task validation (empty title, invalid dates, negative durations, reminder constraints).
-- CRUD operations and database transactions.
-- Recurring task generation on completion.
-- Rule-driven priority score calculation, normalization, tie-breaking, and explanation badges.
-- Safe project deletion and foreign key cascade behavior.
-- Database persistence across restarts.
-- Analytics calculations with zero-division safety.
-- Reminder scheduler trigger accuracy and duplicate suppression.
-- Pomodoro timer state transitions and interval configuration.
+The project includes 42 automated JUnit 5 tests covering:
+- Kinetra AI structured JSON response parsing, validation, uniqueness, and retry duplicate filtering.
+- Exact 50% passing threshold scoring, 5- and 10-question assessments, and answer validation.
+- Verification bypass prevention (`markComplete`, `updateTask`, `createTask`, `completeTasksBulk`), content-change invalidation, and transaction rollback.
+- AI provider failure handling (missing keys, timeouts, errors) without false task completion.
+- Task validation, CRUD operations, recurring tasks, PriorityEngine, analytics, reminders, Pomodoro, and SQLite persistence across restarts.

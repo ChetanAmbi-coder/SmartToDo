@@ -8,6 +8,7 @@ import com.smarttodo.model.Subtask;
 import com.smarttodo.model.Task;
 import com.smarttodo.model.TaskStatus;
 import com.smarttodo.model.Priority;
+import com.smarttodo.service.AIAssessmentService;
 import com.smarttodo.service.CategoryService;
 import com.smarttodo.service.ProjectService;
 import com.smarttodo.util.ValidationException;
@@ -32,6 +33,7 @@ import java.util.Optional;
 public class TaskDialog extends Stage {
     private final TextField titleField = new TextField();
     private final TextArea descriptionArea = new TextArea();
+    private final TextArea learningObjectiveArea = new TextArea();
     private final ComboBox<Project> projectCombo = new ComboBox<>();
     private final ComboBox<Category> categoryCombo = new ComboBox<>();
     private final ComboBox<Priority> priorityCombo = new ComboBox<>();
@@ -56,10 +58,15 @@ public class TaskDialog extends Stage {
     private boolean saved = false;
 
     public TaskDialog(Stage owner, Task existingTask, ProjectService projectService, CategoryService categoryService) {
-        this(owner, existingTask, projectService, categoryService, Priority.MEDIUM);
+        this(owner, existingTask, projectService, categoryService, Priority.MEDIUM, null);
     }
 
     public TaskDialog(Stage owner, Task existingTask, ProjectService projectService, CategoryService categoryService, Priority defaultPriority) {
+        this(owner, existingTask, projectService, categoryService, defaultPriority, null);
+    }
+
+    public TaskDialog(Stage owner, Task existingTask, ProjectService projectService, CategoryService categoryService,
+                      Priority defaultPriority, AIAssessmentService assessmentService) {
         initOwner(owner);
         initModality(Modality.APPLICATION_MODAL);
         setTitle(existingTask == null ? "Create New Task" : "Edit Task");
@@ -101,19 +108,27 @@ public class TaskDialog extends Stage {
         priorityCombo.setItems(FXCollections.observableArrayList(Priority.values()));
         priorityCombo.getSelectionModel().select(defaultPriority != null ? defaultPriority : Priority.MEDIUM);
 
-        statusCombo.setItems(FXCollections.observableArrayList(TaskStatus.values()));
+        if (existingTask != null && existingTask.isVerified()) {
+            statusCombo.setItems(FXCollections.observableArrayList(TaskStatus.values()));
+        } else {
+            statusCombo.setItems(FXCollections.observableArrayList(TaskStatus.TODO, TaskStatus.IN_PROGRESS));
+        }
         statusCombo.getSelectionModel().select(TaskStatus.TODO);
 
         repeatCombo.setItems(FXCollections.observableArrayList(RepeatFrequency.values()));
         repeatCombo.getSelectionModel().select(RepeatFrequency.NONE);
 
-        titleField.setPromptText("What needs to be done?");
+        titleField.setPromptText("What needs to be done? (e.g., Learn Java Multithreading)");
         titleField.getStyleClass().add("search-field");
         titleField.setStyle("-fx-font-size: 14px; -fx-font-weight: 500;");
 
-        descriptionArea.setPromptText("Add a detailed description (optional)...");
+        descriptionArea.setPromptText("Describe the concepts, chapters, or scope so Kinetra AI can tailor your verification...");
         descriptionArea.setPrefRowCount(2);
         descriptionArea.setWrapText(true);
+
+        learningObjectiveArea.setPromptText("Optional learning objective or specific topics (e.g., Understand thread lifecycle, synchronization, race conditions)...");
+        learningObjectiveArea.setPrefRowCount(2);
+        learningObjectiveArea.setWrapText(true);
 
         notesArea.setPromptText("Additional notes, links, or context...");
         notesArea.setPrefRowCount(2);
@@ -148,8 +163,13 @@ public class TaskDialog extends Stage {
         if (existingTask != null) {
             titleField.setText(existingTask.getTitle());
             descriptionArea.setText(existingTask.getDescription() != null ? existingTask.getDescription() : "");
+            learningObjectiveArea.setText(existingTask.getLearningObjective() != null ? existingTask.getLearningObjective() : "");
             priorityCombo.getSelectionModel().select(existingTask.getPriority());
-            statusCombo.getSelectionModel().select(existingTask.getStatus());
+            if (statusCombo.getItems().contains(existingTask.getStatus())) {
+                statusCombo.getSelectionModel().select(existingTask.getStatus());
+            } else {
+                statusCombo.getSelectionModel().select(TaskStatus.TODO);
+            }
             importantCheck.setSelected(existingTask.isImportant());
             myDayCheck.setSelected(existingTask.isInMyDay());
             startDatePicker.setValue(existingTask.getStartDate());
@@ -242,9 +262,22 @@ public class TaskDialog extends Stage {
             }
         }
 
-        // Action Buttons Row (Cancel, Save)
+        // Action Buttons Row (History, Spacer, Cancel, Save)
         HBox actionsRow = new HBox(12);
         actionsRow.setAlignment(Pos.CENTER_RIGHT);
+
+        if (existingTask != null && assessmentService != null) {
+            Button historyBtn = new Button("🧠 Verification History"
+                    + (existingTask.getAssessmentAttempts() > 0 ? " (" + existingTask.getAssessmentAttempts() + ")" : ""));
+            historyBtn.getStyleClass().add("btn-secondary");
+            historyBtn.setOnAction(e -> {
+                AssessmentHistoryDialog hist = new AssessmentHistoryDialog(this, existingTask, assessmentService);
+                hist.showAndWait();
+            });
+            Region spacer = new Region();
+            HBox.setHgrow(spacer, javafx.scene.layout.Priority.ALWAYS);
+            actionsRow.getChildren().addAll(historyBtn, spacer);
+        }
 
         Button cancelBtn = new Button("Cancel");
         cancelBtn.getStyleClass().add("btn-secondary");
@@ -260,12 +293,19 @@ public class TaskDialog extends Stage {
         scroll.setFitToWidth(true);
         scroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
 
+        Label verificationHint = new Label("ℹ Task completion is unlocked by passing a Kinetra AI knowledge assessment (50%+ score) via the task checkbox.");
+        verificationHint.setWrapText(true);
+        verificationHint.setStyle("-fx-font-size: 11px; -fx-text-fill: -color-accent;");
+
         VBox contentBox = new VBox(14);
         contentBox.getChildren().addAll(
                 new Label("Task Title:"),
                 titleField,
                 new Label("Description:"),
                 descriptionArea,
+                new Label("Learning Objective / Specific Topics (Optional — guides Kinetra AI):"),
+                learningObjectiveArea,
+                verificationHint,
                 grid,
                 new Separator(),
                 subtasksSection,
@@ -391,6 +431,7 @@ public class TaskDialog extends Stage {
             Task task = existingTask != null ? existingTask : new Task();
             task.setTitle(title.trim());
             task.setDescription(descriptionArea.getText());
+            task.setLearningObjective(learningObjectiveArea.getText());
 
             Project selProject = projectCombo.getValue();
             task.setProjectId(selProject != null ? selProject.getId() : null);
