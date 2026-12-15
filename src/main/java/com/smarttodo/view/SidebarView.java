@@ -30,6 +30,7 @@ public class SidebarView extends VBox {
         COMPLETED("Completed", "✓"),
         CALENDAR("Calendar", "📅"),
         PROJECTS("Projects", "📁"),
+        STICKY_NOTES("Sticky Notes", "📝"),
         FOCUS_MODE("Focus Mode", "⏱"),
         ANALYTICS("Analytics", "📈"),
         SETTINGS("Settings", "⚙");
@@ -104,6 +105,7 @@ public class SidebarView extends VBox {
 
         addSectionHeader("WORKSPACE");
         createNavButton(NavItem.PROJECTS);
+        createNavButton(NavItem.STICKY_NOTES);
         createNavButton(NavItem.SETTINGS);
 
         // Spacer

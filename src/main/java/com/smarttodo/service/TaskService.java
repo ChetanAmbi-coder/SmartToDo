@@ -110,6 +110,52 @@ public class TaskService {
         }
     }
 
+    /**
+     * Strict title and description format validation used for UI task creation/editing
+     * so Kinetra AI always receives sufficient topic context.
+     */
+    public static void validateTitleAndDescriptionFormat(String title, String description) {
+        if (title == null || title.trim().length() < 3) {
+            throw new ValidationException(
+                    "Task title is required and must be at least 3 characters (e.g., 'Learn Java OOP Concepts')."
+            );
+        }
+        String trimmedTitle = title.trim();
+        if (trimmedTitle.length() > 255) {
+            throw new ValidationException("Task title cannot exceed 255 characters.");
+        }
+        if (trimmedTitle.replaceAll("[^\\p{L}]", "").length() < 2) {
+            throw new ValidationException(
+                    "Task title must contain meaningful words (at least 2 letters) so Kinetra AI can understand the topic."
+            );
+        }
+
+        if (description == null || description.trim().isEmpty()) {
+            throw new ValidationException(
+                    "Task description is required. Please describe the topic or concepts to verify (e.g., 'Understand classes, inheritance, polymorphism, and encapsulation')."
+            );
+        }
+        String trimmedDesc = description.trim();
+        if (trimmedDesc.length() < 10 || trimmedDesc.split("\\s+").length < 2
+                || trimmedDesc.replaceAll("[^\\p{L}]", "").length() < 5) {
+            throw new ValidationException(
+                    "Please enter a valid task description (at least 10 characters and 2 words) so Gemini can generate accurate assessment questions."
+            );
+        }
+    }
+
+    public static boolean hasValidTitle(Task task) {
+        return task != null && task.getTitle() != null
+                && task.getTitle().trim().length() >= 2
+                && task.getTitle().trim().replaceAll("[^\\p{L}]", "").length() >= 2;
+    }
+
+    public static boolean hasValidDescription(Task task) {
+        if (task == null || task.getDescription() == null) return false;
+        String d = task.getDescription().trim();
+        return d.length() >= 10 && d.split("\\s+").length >= 2 && d.replaceAll("[^\\p{L}]", "").length() >= 5;
+    }
+
     public Task createTask(Task task) throws SQLException {
         validateTask(task);
         if (verificationService != null && task.getStatus() == TaskStatus.COMPLETED) {

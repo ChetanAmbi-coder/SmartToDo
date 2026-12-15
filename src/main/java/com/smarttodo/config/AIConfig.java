@@ -20,7 +20,7 @@ public class AIConfig {
     public static final String DEFAULT_OPENAI_URL = "https://api.openai.com/v1/chat/completions";
     public static final String DEFAULT_OPENAI_MODEL = "gpt-4o-mini";
     public static final String DEFAULT_GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models";
-    public static final String DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+    public static final String DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
     public static final int DEFAULT_TIMEOUT_SECONDS = 30;
 
     private final Function<String, String> envLookup;

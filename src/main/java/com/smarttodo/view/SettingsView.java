@@ -271,6 +271,7 @@ public class SettingsView extends ScrollPane {
 
             // Task 3: Upcoming
             Task t3 = new Task("5km Morning tempo run");
+            t3.setDescription("Complete interval pacing warm-up, 5km steady tempo run, and post-run hydration.");
             t3.setPriority(Priority.MEDIUM);
             t3.setDueDate(today.plusDays(1));
             t3.setDueTime(LocalTime.of(7, 0));
@@ -280,6 +281,7 @@ public class SettingsView extends ScrollPane {
 
             // Task 4: Another task
             Task t4 = new Task("Review customer feedback and survey results");
+            t4.setDescription("Analyze NPS survey responses, categorize top user pain points, and summarize action items.");
             t4.setPriority(Priority.LOW);
             t4.setDueDate(today.plusDays(3));
             t4.setEstimatedDuration(45);

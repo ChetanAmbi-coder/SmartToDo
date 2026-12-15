@@ -14,13 +14,24 @@ import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Google Gemini REST API adapter using x-goog-api-key header (never exposing key in URL).
- * Automatically discovers an active generateContent model if the default/configured model returns HTTP 404.
+ * Automatically discovers and tries active generateContent models if a configured/retired model returns HTTP 404.
  */
 public class GeminiProvider implements AIProviderClient {
+    private static final List<String> PREFERRED_MODELS = List.of(
+            "gemini-3.5-flash-lite",
+            "gemini-3.5-flash",
+            "gemini-3.6-flash",
+            "gemini-3.7-flash",
+            "gemini-3.8-flash"
+    );
+    private static final int MAX_FALLBACK_ATTEMPTS = 6;
+
     private final AIConfig config;
     private final HttpClient httpClient;
     private volatile String resolvedFallbackModel;
@@ -54,10 +65,21 @@ public class GeminiProvider implements AIProviderClient {
 
         HttpResponse<String> response = sendGenerateRequest(buildEndpoint(baseUrl, activeModel), apiKey, payload);
         if (response.statusCode() == 404 && !baseUrl.endsWith(":generateContent")) {
-            String discovered = discoverActiveModel(baseUrl, apiKey, activeModel);
-            if (discovered != null && !discovered.equals(activeModel)) {
-                resolvedFallbackModel = discovered;
-                response = sendGenerateRequest(buildEndpoint(baseUrl, discovered), apiKey, payload);
+            List<String> candidates = buildFallbackCandidates(baseUrl, apiKey, activeModel);
+            int tried = 0;
+            for (String candidate : candidates) {
+                if (tried >= MAX_FALLBACK_ATTEMPTS) {
+                    break;
+                }
+                tried++;
+                HttpResponse<String> retryResponse = sendGenerateRequest(buildEndpoint(baseUrl, candidate), apiKey, payload);
+                response = retryResponse;
+                if (retryResponse.statusCode() != 404) {
+                    if (retryResponse.statusCode() >= 200 && retryResponse.statusCode() < 300) {
+                        resolvedFallbackModel = candidate;
+                    }
+                    break;
+                }
             }
         }
 
@@ -169,7 +191,36 @@ public class GeminiProvider implements AIProviderClient {
         }
     }
 
-    private String discoverActiveModel(String baseUrl, String apiKey, String failedModel) {
+    private List<String> buildFallbackCandidates(String baseUrl, String apiKey, String failedModel) {
+        Set<String> ordered = new LinkedHashSet<>();
+        List<String> discovered = discoverEligibleModels(baseUrl, apiKey, failedModel);
+
+        // 1. Prefer verified current Flash models if present in discovered list (or when discovery returns empty)
+        for (String preferred : PREFERRED_MODELS) {
+            if (!preferred.equals(failedModel) && (discovered.isEmpty() || discovered.contains(preferred))) {
+                ordered.add(preferred);
+            }
+        }
+        // 2. Any other discovered 3.x+ flash models
+        for (String model : discovered) {
+            String lower = model.toLowerCase();
+            if (lower.contains("flash") && !lower.contains("2.0") && !lower.contains("2.5") && !lower.contains("latest")) {
+                ordered.add(model);
+            }
+        }
+        // 3. Remaining discovered eligible models
+        ordered.addAll(discovered);
+        // 4. Always ensure preferred defaults are available as last resort
+        for (String preferred : PREFERRED_MODELS) {
+            if (!preferred.equals(failedModel)) {
+                ordered.add(preferred);
+            }
+        }
+        return new ArrayList<>(ordered);
+    }
+
+    private List<String> discoverEligibleModels(String baseUrl, String apiKey, String failedModel) {
+        List<String> eligible = new ArrayList<>();
         try {
             HttpRequest listReq = HttpRequest.newBuilder()
                     .uri(URI.create(baseUrl))
@@ -179,15 +230,14 @@ public class GeminiProvider implements AIProviderClient {
                     .build();
             HttpResponse<String> listResp = httpClient.send(listReq, HttpResponse.BodyHandlers.ofString());
             if (listResp.statusCode() < 200 || listResp.statusCode() >= 300 || listResp.body() == null) {
-                return null;
+                return eligible;
             }
             JsonObject root = JsonParser.parseString(listResp.body()).getAsJsonObject();
             JsonArray models = root.getAsJsonArray("models");
             if (models == null || models.isEmpty()) {
-                return null;
+                return eligible;
             }
 
-            List<String> eligible = new ArrayList<>();
             for (JsonElement elem : models) {
                 if (!elem.isJsonObject()) continue;
                 JsonObject m = elem.getAsJsonObject();
@@ -197,28 +247,16 @@ public class GeminiProvider implements AIProviderClient {
                 String lower = name.toLowerCase();
                 if (!lower.contains("gemini")) continue;
                 if (lower.contains("embedding") || lower.contains("tts") || lower.contains("image")
-                        || lower.contains("audio") || lower.contains("robotics") || lower.contains("live")) {
+                        || lower.contains("audio") || lower.contains("robotics") || lower.contains("live")
+                        || lower.contains("transcribe") || lower.contains("computer-use")
+                        || lower.contains("deep-research") || lower.contains("nano-banana")) {
                     continue;
                 }
                 eligible.add(name);
             }
-
-            // Prefer standard flash models first, then any active gemini model
-            for (String candidate : eligible) {
-                String lower = candidate.toLowerCase();
-                if (lower.contains("flash") && !lower.contains("lite") && !lower.contains("thinking")) {
-                    return candidate;
-                }
-            }
-            for (String candidate : eligible) {
-                if (candidate.toLowerCase().contains("flash")) {
-                    return candidate;
-                }
-            }
-            return eligible.isEmpty() ? null : eligible.get(0);
         } catch (Exception ignored) {
-            return null;
         }
+        return eligible;
     }
 
     private boolean supportsGenerateContent(JsonObject modelObj) {

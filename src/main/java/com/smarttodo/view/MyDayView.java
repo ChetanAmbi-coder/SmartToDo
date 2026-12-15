@@ -4,6 +4,7 @@ import com.smarttodo.components.TaskCard;
 import com.smarttodo.model.Task;
 import com.smarttodo.service.MyDayService;
 import com.smarttodo.service.TaskService;
+import com.smarttodo.util.ValidationException;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
@@ -35,6 +36,7 @@ public class MyDayView extends ScrollPane {
     private final VBox tasksContainer = new VBox(8);
     private final VBox suggestionsContainer = new VBox(8);
     private final TextField quickAddInput = new TextField();
+    private final TextField quickAddDescInput = new TextField();
 
     public MyDayView(MyDayService myDayService,
                      TaskService taskService,
@@ -93,16 +95,21 @@ public class MyDayView extends ScrollPane {
         Label plusIcon = new Label("+");
         plusIcon.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: -color-accent;");
 
-        quickAddInput.setPromptText("Add a task to My Day and press Enter...");
+        quickAddInput.setPromptText("Task title * (e.g., Learn Java OOP)...");
         quickAddInput.setStyle("-fx-background-color: transparent; -fx-border-color: transparent; -fx-font-size: 13px; -fx-text-fill: -color-text-primary;");
-        HBox.setHgrow(quickAddInput, Priority.ALWAYS);
+        quickAddInput.setPrefWidth(220);
         quickAddInput.setOnAction(e -> handleQuickAdd());
+
+        quickAddDescInput.setPromptText("Description * (topics for AI, min 10 chars)...");
+        quickAddDescInput.setStyle("-fx-background-color: transparent; -fx-border-color: transparent; -fx-font-size: 12px; -fx-text-fill: -color-text-secondary;");
+        HBox.setHgrow(quickAddDescInput, Priority.ALWAYS);
+        quickAddDescInput.setOnAction(e -> handleQuickAdd());
 
         Button addBtn = new Button("Add to Day");
         addBtn.getStyleClass().add("btn-primary");
         addBtn.setOnAction(e -> handleQuickAdd());
 
-        quickAddBox.getChildren().addAll(plusIcon, quickAddInput, addBtn);
+        quickAddBox.getChildren().addAll(plusIcon, quickAddInput, new Separator(javafx.geometry.Orientation.VERTICAL), quickAddDescInput, addBtn);
 
         // Today's list
         VBox listCard = new VBox(12);
@@ -128,15 +135,23 @@ public class MyDayView extends ScrollPane {
 
     private void handleQuickAdd() {
         String text = quickAddInput.getText();
-        if (text == null || text.trim().isEmpty()) return;
-
+        String desc = quickAddDescInput.getText();
         try {
+            TaskService.validateTitleAndDescriptionFormat(text, desc);
             Task task = new Task(text.trim());
+            task.setDescription(desc.trim());
             task.setDueDate(LocalDate.now());
             task.setInMyDay(true);
             taskService.createTask(task);
             quickAddInput.clear();
+            quickAddDescInput.clear();
             refresh();
+        } catch (ValidationException ve) {
+            Alert alert = new Alert(Alert.AlertType.WARNING);
+            alert.setTitle("Task Details Required");
+            alert.setHeaderText("Title and Description are required for Kinetra AI");
+            alert.setContentText(ve.getMessage());
+            alert.showAndWait();
         } catch (SQLException e) {
             e.printStackTrace();
         }

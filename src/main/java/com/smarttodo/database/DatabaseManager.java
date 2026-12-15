@@ -236,6 +236,21 @@ public class DatabaseManager {
                 );
             """);
 
+            // 13. Sticky Notes table
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS sticky_notes (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    title TEXT,
+                    content TEXT NOT NULL DEFAULT '',
+                    color TEXT NOT NULL DEFAULT 'YELLOW',
+                    is_pinned INTEGER NOT NULL DEFAULT 0,
+                    linked_task_id INTEGER,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    FOREIGN KEY (linked_task_id) REFERENCES tasks(id) ON DELETE SET NULL
+                );
+            """);
+
             // Safe schema migrations for existing tasks table
             migrateTasksTable(conn);
 
@@ -251,6 +266,7 @@ public class DatabaseManager {
             stmt.execute("CREATE INDEX IF NOT EXISTS idx_assessment_questions_assessment ON assessment_questions(assessment_id);");
             stmt.execute("CREATE INDEX IF NOT EXISTS idx_assessment_answers_assessment ON assessment_answers(assessment_id);");
             stmt.execute("CREATE INDEX IF NOT EXISTS idx_task_verifications_status ON task_verifications(verification_status);");
+            stmt.execute("CREATE INDEX IF NOT EXISTS idx_sticky_notes_pinned ON sticky_notes(is_pinned, updated_at);");
 
             // Seed default categories
             seedDefaultCategories(conn);

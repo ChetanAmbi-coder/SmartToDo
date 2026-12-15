@@ -34,6 +34,7 @@ public class Main extends Application {
         SettingsRepository settingsRepository = new SettingsRepository(databaseManager);
         AssessmentRepository assessmentRepository = new AssessmentRepository(databaseManager);
         TaskVerificationRepository verificationRepository = new TaskVerificationRepository(databaseManager);
+        StickyNoteRepository stickyNoteRepository = new StickyNoteRepository(databaseManager);
 
         // 3. Initialize Kinetra AI & Domain Services
         AIConfig aiConfig = new AIConfig();
@@ -61,6 +62,7 @@ public class Main extends Application {
         ProjectService projectService = new ProjectService(projectRepository);
         CategoryService categoryService = new CategoryService(categoryRepository);
         MyDayService myDayService = new MyDayService(myDayRepository, taskRepository);
+        StickyNoteService stickyNoteService = new StickyNoteService(stickyNoteRepository);
         AnalyticsService analyticsService = new AnalyticsService(
                 taskRepository, projectRepository, focusSessionRepository, assessmentRepository, verificationRepository
         );
@@ -107,7 +109,8 @@ public class Main extends Application {
                 focusSessionRepository,
                 aiAssessmentService,
                 taskVerificationService,
-                aiConfig
+                aiConfig,
+                stickyNoteService
         );
 
         // 7. Setup JavaFX Scene & Stage

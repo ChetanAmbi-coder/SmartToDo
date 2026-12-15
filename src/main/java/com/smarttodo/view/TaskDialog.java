@@ -11,6 +11,7 @@ import com.smarttodo.model.Priority;
 import com.smarttodo.service.AIAssessmentService;
 import com.smarttodo.service.CategoryService;
 import com.smarttodo.service.ProjectService;
+import com.smarttodo.service.TaskService;
 import com.smarttodo.util.ValidationException;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
@@ -118,12 +119,12 @@ public class TaskDialog extends Stage {
         repeatCombo.setItems(FXCollections.observableArrayList(RepeatFrequency.values()));
         repeatCombo.getSelectionModel().select(RepeatFrequency.NONE);
 
-        titleField.setPromptText("What needs to be done? (e.g., Learn Java Multithreading)");
+        titleField.setPromptText("Required: Task topic/title (e.g., Learn Java Multithreading)");
         titleField.getStyleClass().add("search-field");
         titleField.setStyle("-fx-font-size: 14px; -fx-font-weight: 500;");
 
-        descriptionArea.setPromptText("Describe the concepts, chapters, or scope so Kinetra AI can tailor your verification...");
-        descriptionArea.setPrefRowCount(2);
+        descriptionArea.setPromptText("Required (min 10 chars, 2+ words): Describe the concepts, chapters, or scope for Gemini AI...");
+        descriptionArea.setPrefRowCount(3);
         descriptionArea.setWrapText(true);
 
         learningObjectiveArea.setPromptText("Optional learning objective or specific topics (e.g., Understand thread lifecycle, synchronization, race conditions)...");
@@ -299,9 +300,9 @@ public class TaskDialog extends Stage {
 
         VBox contentBox = new VBox(14);
         contentBox.getChildren().addAll(
-                new Label("Task Title:"),
+                new Label("Task Title * (Required):"),
                 titleField,
-                new Label("Description:"),
+                new Label("Description * (Required — Gemini uses this to generate questions):"),
                 descriptionArea,
                 new Label("Learning Objective / Specific Topics (Optional — guides Kinetra AI):"),
                 learningObjectiveArea,
@@ -369,9 +370,8 @@ public class TaskDialog extends Stage {
     private void handleSave(Task existingTask) {
         try {
             String title = titleField.getText();
-            if (title == null || title.trim().isEmpty()) {
-                throw new ValidationException("Task title cannot be empty.");
-            }
+            String description = descriptionArea.getText();
+            TaskService.validateTitleAndDescriptionFormat(title, description);
 
             LocalDate start = startDatePicker.getValue();
             LocalDate due = dueDatePicker.getValue();
@@ -430,7 +430,7 @@ public class TaskDialog extends Stage {
 
             Task task = existingTask != null ? existingTask : new Task();
             task.setTitle(title.trim());
-            task.setDescription(descriptionArea.getText());
+            task.setDescription(description.trim());
             task.setLearningObjective(learningObjectiveArea.getText());
 
             Project selProject = projectCombo.getValue();
@@ -468,5 +468,14 @@ public class TaskDialog extends Stage {
     public Optional<Task> showDialogAndWait() {
         showAndWait();
         return saved ? Optional.ofNullable(resultTask) : Optional.empty();
+    }
+
+    public void prefillFromStickyNote(String title, String description) {
+        if (title != null && !title.isBlank()) {
+            titleField.setText(title.trim());
+        }
+        if (description != null && !description.isBlank()) {
+            descriptionArea.setText(description.trim());
+        }
     }
 }

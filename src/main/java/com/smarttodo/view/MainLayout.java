@@ -3,6 +3,7 @@ package com.smarttodo.view;
 import com.smarttodo.config.AIConfig;
 import com.smarttodo.config.ThemeManager;
 import com.smarttodo.database.DatabaseManager;
+import com.smarttodo.model.StickyNote;
 import com.smarttodo.model.Task;
 import com.smarttodo.model.TaskStatus;
 import com.smarttodo.notification.NotificationManager;
@@ -37,6 +38,7 @@ public class MainLayout extends StackPane {
     private final AIAssessmentService aiAssessmentService;
     private final TaskVerificationService taskVerificationService;
     private final AIConfig aiConfig;
+    private final StickyNoteService stickyNoteService;
 
     private final BorderPane rootBorderPane = new BorderPane();
     private final SidebarView sidebarView;
@@ -53,6 +55,7 @@ public class MainLayout extends StackPane {
     private TaskListView completedView;
     private CalendarView calendarView;
     private ProjectsView projectsView;
+    private StickyNotesView stickyNotesView;
     private FocusModeView focusModeView;
     private AnalyticsView analyticsView;
     private SettingsView settingsView;
@@ -74,7 +77,8 @@ public class MainLayout extends StackPane {
                       FocusSessionRepository focusSessionRepository,
                       AIAssessmentService aiAssessmentService,
                       TaskVerificationService taskVerificationService,
-                      AIConfig aiConfig) {
+                      AIConfig aiConfig,
+                      StickyNoteService stickyNoteService) {
         this.primaryStage = primaryStage;
         this.databaseManager = databaseManager;
         this.taskService = taskService;
@@ -91,6 +95,7 @@ public class MainLayout extends StackPane {
         this.aiAssessmentService = aiAssessmentService;
         this.taskVerificationService = taskVerificationService;
         this.aiConfig = aiConfig;
+        this.stickyNoteService = stickyNoteService;
 
         getStyleClass().add("main-container");
 
@@ -115,6 +120,11 @@ public class MainLayout extends StackPane {
         taskService.addChangeListener(this::handleDataChanged);
         projectService.addListener(this::handleDataChanged);
         categoryService.addListener(this::handleDataChanged);
+        if (stickyNoteService != null) {
+            stickyNoteService.addListener(() -> Platform.runLater(() -> {
+                if (stickyNotesView != null) stickyNotesView.refresh();
+            }));
+        }
 
         // Stack toast container on top of root layout
         getChildren().addAll(rootBorderPane, NotificationManager.getInstance().getToastContainer());
@@ -135,6 +145,7 @@ public class MainLayout extends StackPane {
             case COMPLETED -> showCompleted();
             case CALENDAR -> showCalendar();
             case PROJECTS -> showProjects();
+            case STICKY_NOTES -> showStickyNotes();
             case FOCUS_MODE -> showFocusMode();
             case ANALYTICS -> showAnalytics();
             case SETTINGS -> showSettings();
@@ -307,6 +318,46 @@ public class MainLayout extends StackPane {
         rootBorderPane.setCenter(projectsView);
     }
 
+    private void showStickyNotes() {
+        if (stickyNotesView == null) {
+            stickyNotesView = new StickyNotesView(stickyNoteService, this::convertStickyNoteToTask);
+        } else {
+            stickyNotesView.refresh();
+        }
+        rootBorderPane.setCenter(stickyNotesView);
+    }
+
+    private void convertStickyNoteToTask(StickyNote note) {
+        TaskDialog dialog = new TaskDialog(
+                primaryStage,
+                null,
+                projectService,
+                categoryService,
+                settingsService.getDefaultPriority(),
+                aiAssessmentService
+        );
+        dialog.prefillFromStickyNote(note.getTitle(), note.getContent());
+        Optional<Task> result = dialog.showDialogAndWait();
+        result.ifPresent(task -> {
+            try {
+                Task created = taskService.createTask(task);
+                note.setLinkedTaskId(created.getId());
+                stickyNoteService.updateNote(note);
+                NotificationManager.getInstance().showNotification(
+                        "Converted to Task",
+                        "\"" + created.getTitle() + "\" created from Sticky Note.",
+                        com.smarttodo.components.ToastNotification.Type.SUCCESS
+                );
+            } catch (Exception e) {
+                NotificationManager.getInstance().showNotification(
+                        "Error Creating Task",
+                        e.getMessage(),
+                        com.smarttodo.components.ToastNotification.Type.ERROR
+                );
+            }
+        });
+    }
+
     private void showFocusMode() {
         if (focusModeView == null) {
             focusModeView = new FocusModeView(pomodoroService, focusSessionRepository, taskService);
@@ -434,8 +485,41 @@ public class MainLayout extends StackPane {
                 taskVerificationService.authorizeAndCompleteTask(task.getId());
                 return;
             }
-            // Intercept completion and open Kinetra AI Assessment window
+            // Intercept completion and ensure valid title/description context for Kinetra AI
             Task fullTask = taskService.getTaskWithSubtasks(task.getId()).orElse(task);
+            if (!TaskService.hasValidTitle(fullTask)) {
+                NotificationManager.getInstance().showNotification(
+                        "Title & Description Required",
+                        "Please provide a valid task title and description before starting verification.",
+                        com.smarttodo.components.ToastNotification.Type.WARNING
+                );
+                openEditTaskDialog(fullTask);
+                return;
+            }
+            if (!TaskService.hasValidDescription(fullTask)) {
+                javafx.scene.control.Alert prompt = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.CONFIRMATION);
+                prompt.initOwner(primaryStage);
+                prompt.setTitle("Kinetra AI — Add Task Description");
+                prompt.setHeaderText("This task has a title, but no description yet.");
+                prompt.setContentText("Adding a description helps Gemini AI ask accurate questions about \"" + fullTask.getTitle()
+                        + "\". Would you like to add a description first, or continue using just the task title?");
+                javafx.scene.control.ButtonType addDescBtn = new javafx.scene.control.ButtonType("Add Description First");
+                javafx.scene.control.ButtonType useTitleBtn = new javafx.scene.control.ButtonType("Continue with Title Only");
+                javafx.scene.control.ButtonType cancelBtn = javafx.scene.control.ButtonType.CANCEL;
+                prompt.getButtonTypes().setAll(addDescBtn, useTitleBtn, cancelBtn);
+                Optional<javafx.scene.control.ButtonType> choice = prompt.showAndWait();
+                if (choice.isEmpty() || choice.get() == cancelBtn) {
+                    return;
+                }
+                if (choice.get() == addDescBtn) {
+                    openEditTaskDialog(fullTask);
+                    fullTask = taskService.getTaskWithSubtasks(task.getId()).orElse(fullTask);
+                    if (!TaskService.hasValidDescription(fullTask)) {
+                        return;
+                    }
+                }
+            }
+
             KinetraAssessmentDialog assessmentDialog = new KinetraAssessmentDialog(
                     primaryStage, fullTask, aiAssessmentService
             );

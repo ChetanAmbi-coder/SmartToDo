@@ -112,7 +112,7 @@ Kinetra AI reads API credentials exclusively from environment variables (never h
 |---|---|---|
 | `KINETRA_AI_PROVIDER` | AI provider adapter (`openai` for any OpenAI-compatible API, or `gemini`) | `openai` |
 | `KINETRA_AI_API_KEY` | API key (falls back to `OPENAI_API_KEY` or `GEMINI_API_KEY`) | *(required for live AI)* |
-| `KINETRA_AI_MODEL` | Model identifier | `gpt-4o-mini` / `gemini-2.5-flash` |
+| `KINETRA_AI_MODEL` | Model identifier | `gpt-4o-mini` / `gemini-3.5-flash-lite` |
 | `KINETRA_AI_BASE_URL` | Endpoint URL override (for OpenAI-compatible gateways/Ollama) | OpenAI / Gemini default |
 | `KINETRA_AI_TIMEOUT_SECONDS` | HTTP timeout in seconds (5–120) | `30` |
 

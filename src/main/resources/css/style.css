@@ -435,3 +435,10 @@
     -fx-background-color: rgba(245, 158, 11, 0.2);
     -fx-text-fill: #F59E0B;
 }
+
+/* Sticky Notes */
+.sticky-note-card {
+    -fx-background-radius: 10px;
+    -fx-border-radius: 10px;
+    -fx-padding: 12 14 12 14;
+}

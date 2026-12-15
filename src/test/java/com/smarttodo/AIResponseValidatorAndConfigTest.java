@@ -157,7 +157,7 @@ public class AIResponseValidatorAndConfigTest {
                 AIConfig.ENV_PROVIDER, "gemini",
                 AIConfig.ENV_API_KEY, "key"
         )::get);
-        assertEquals("gemini-2.5-flash", defaultGeminiCfg.getModel());
+        assertEquals("gemini-3.5-flash-lite", defaultGeminiCfg.getModel());
 
         AIConfig emptyCfg = new AIConfig(k -> null);
         assertFalse(emptyCfg.isConfigured());
@@ -217,15 +217,16 @@ public class AIResponseValidatorAndConfigTest {
                         {
                           "models": [
                             {"name": "models/text-embedding-004", "supportedGenerationMethods": ["embedContent"]},
-                            {"name": "models/gemini-2.5-flash", "supportedGenerationMethods": ["generateContent"]}
+                            {"name": "models/gemini-2.5-flash", "supportedGenerationMethods": ["generateContent"]},
+                            {"name": "models/gemini-3.5-flash-lite", "supportedGenerationMethods": ["generateContent"]}
                           ]
                         }
                         """.getBytes(StandardCharsets.UTF_8);
-                } else if (path.endsWith("/retired-model:generateContent")) {
+                } else if (path.endsWith("/retired-model:generateContent") || path.endsWith("/gemini-2.5-flash:generateContent")) {
                     status = 404;
-                    respBytes = "{\"error\":{\"message\":\"models/retired-model is not found\"}}"
+                    respBytes = "{\"error\":{\"message\":\"model is not found\"}}"
                             .getBytes(StandardCharsets.UTF_8);
-                } else if (path.endsWith("/gemini-2.5-flash:generateContent")) {
+                } else if (path.endsWith("/gemini-3.5-flash-lite:generateContent")) {
                     status = 200;
                     respBytes = "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"{\\\"questions\\\":[]}\"}]}}]}"
                             .getBytes(StandardCharsets.UTF_8);

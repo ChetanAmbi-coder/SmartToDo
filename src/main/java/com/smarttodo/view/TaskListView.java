@@ -8,6 +8,7 @@ import com.smarttodo.service.CategoryService;
 import com.smarttodo.service.ProjectService;
 import com.smarttodo.service.SearchFilterService;
 import com.smarttodo.service.TaskService;
+import com.smarttodo.util.ValidationException;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -70,6 +71,7 @@ public class TaskListView extends BorderPane {
 
     // Quick add inline
     private final TextField quickAddInput = new TextField();
+    private final TextField quickAddDescInput = new TextField();
 
     // Content container
     private final VBox tasksContainer = new VBox(8);
@@ -162,10 +164,15 @@ public class TaskListView extends BorderPane {
         Label plusIcon = new Label("+");
         plusIcon.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: -color-accent;");
 
-        quickAddInput.setPromptText("Quick add a task here and press Enter...");
+        quickAddInput.setPromptText("Task title * (e.g., Study Economics)...");
         quickAddInput.setStyle("-fx-background-color: transparent; -fx-border-color: transparent; -fx-font-size: 13px; -fx-text-fill: -color-text-primary;");
-        HBox.setHgrow(quickAddInput, Priority.ALWAYS);
+        quickAddInput.setPrefWidth(220);
         quickAddInput.setOnAction(e -> handleQuickAdd());
+
+        quickAddDescInput.setPromptText("Description * (topics for AI, min 10 chars)...");
+        quickAddDescInput.setStyle("-fx-background-color: transparent; -fx-border-color: transparent; -fx-font-size: 12px; -fx-text-fill: -color-text-secondary;");
+        HBox.setHgrow(quickAddDescInput, Priority.ALWAYS);
+        quickAddDescInput.setOnAction(e -> handleQuickAdd());
 
         Button quickAddBtn = new Button("Add");
         quickAddBtn.getStyleClass().add("btn-primary");
@@ -177,7 +184,7 @@ public class TaskListView extends BorderPane {
             if (onQuickAddNewTask != null) onQuickAddNewTask.run();
         });
 
-        quickAddBox.getChildren().addAll(plusIcon, quickAddInput, quickAddBtn, detailedAddBtn);
+        quickAddBox.getChildren().addAll(plusIcon, quickAddInput, new Separator(javafx.geometry.Orientation.VERTICAL), quickAddDescInput, quickAddBtn, detailedAddBtn);
 
         topSection.getChildren().addAll(titleRow, subtitleLabel, filterBar, quickAddBox);
         setTop(topSection);
@@ -237,11 +244,11 @@ public class TaskListView extends BorderPane {
 
     private void handleQuickAdd() {
         String text = quickAddInput.getText();
-        if (text == null || text.trim().isEmpty()) {
-            return;
-        }
+        String desc = quickAddDescInput.getText();
         try {
+            TaskService.validateTitleAndDescriptionFormat(text, desc);
             Task task = new Task(text.trim());
+            task.setDescription(desc.trim());
             if (viewType == ViewType.TODAY) {
                 task.setDueDate(LocalDate.now());
                 task.setInMyDay(true);
@@ -252,7 +259,14 @@ public class TaskListView extends BorderPane {
             }
             taskService.createTask(task);
             quickAddInput.clear();
+            quickAddDescInput.clear();
             refresh();
+        } catch (ValidationException ve) {
+            Alert alert = new Alert(Alert.AlertType.WARNING);
+            alert.setTitle("Task Details Required");
+            alert.setHeaderText("Title and Description are required for Kinetra AI");
+            alert.setContentText(ve.getMessage());
+            alert.showAndWait();
         } catch (SQLException e) {
             e.printStackTrace();
         }
