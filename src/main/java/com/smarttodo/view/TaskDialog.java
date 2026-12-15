@@ -11,6 +11,7 @@ import com.smarttodo.model.Priority;
 import com.smarttodo.service.AIAssessmentService;
 import com.smarttodo.service.CategoryService;
 import com.smarttodo.service.ProjectService;
+import com.smarttodo.service.SettingsService;
 import com.smarttodo.service.TaskService;
 import com.smarttodo.util.ValidationException;
 import javafx.collections.FXCollections;
@@ -44,7 +45,8 @@ public class TaskDialog extends Stage {
     private final DatePicker startDatePicker = new DatePicker();
     private final DatePicker dueDatePicker = new DatePicker();
     private final TextField dueTimeField = new TextField();
-    private final Spinner<Integer> durationSpinner = new Spinner<>(0, 1440, 30, 5);
+    private final Spinner<Integer> durationHoursSpinner = new Spinner<>(0, 24, 0, 1);
+    private final Spinner<Integer> durationMinutesSpinner = new Spinner<>(0, 59, 30, 5);
     private final DatePicker reminderDatePicker = new DatePicker();
     private final TextField reminderTimeField = new TextField();
     private final ComboBox<RepeatFrequency> repeatCombo = new ComboBox<>();
@@ -68,6 +70,11 @@ public class TaskDialog extends Stage {
 
     public TaskDialog(Stage owner, Task existingTask, ProjectService projectService, CategoryService categoryService,
                       Priority defaultPriority, AIAssessmentService assessmentService) {
+        this(owner, existingTask, projectService, categoryService, defaultPriority, assessmentService, null);
+    }
+
+    public TaskDialog(Stage owner, Task existingTask, ProjectService projectService, CategoryService categoryService,
+                      Priority defaultPriority, AIAssessmentService assessmentService, SettingsService settingsService) {
         initOwner(owner);
         initModality(Modality.APPLICATION_MODAL);
         setTitle(existingTask == null ? "Create New Task" : "Edit Task");
@@ -141,8 +148,22 @@ public class TaskDialog extends Stage {
         reminderTimeField.setPromptText("HH:MM (e.g. 09:00)");
         reminderTimeField.setPrefWidth(120);
 
-        durationSpinner.setEditable(true);
-        durationSpinner.setPrefWidth(100);
+        durationHoursSpinner.setEditable(true);
+        durationHoursSpinner.setPrefWidth(72);
+        durationMinutesSpinner.setEditable(true);
+        durationMinutesSpinner.setPrefWidth(72);
+
+        if (existingTask == null && settingsService != null) {
+            int defMins = settingsService.getDefaultTaskDurationMinutes();
+            durationHoursSpinner.getValueFactory().setValue(defMins / 60);
+            durationMinutesSpinner.getValueFactory().setValue(defMins % 60);
+            SettingsService.TaskMode mode = settingsService.getDefaultTaskMode();
+            if (mode == SettingsService.TaskMode.IN_PROGRESS && statusCombo.getItems().contains(TaskStatus.IN_PROGRESS)) {
+                statusCombo.getSelectionModel().select(TaskStatus.IN_PROGRESS);
+            } else if (mode == SettingsService.TaskMode.MY_DAY) {
+                myDayCheck.setSelected(true);
+            }
+        }
 
         // Subtasks section
         VBox subtasksSection = new VBox(8);
@@ -178,7 +199,9 @@ public class TaskDialog extends Stage {
             if (existingTask.getDueTime() != null) {
                 dueTimeField.setText(existingTask.getDueTime().format(DateTimeFormatter.ofPattern("HH:mm")));
             }
-            durationSpinner.getValueFactory().setValue(existingTask.getEstimatedDuration());
+            int est = Math.max(0, existingTask.getEstimatedDuration());
+            durationHoursSpinner.getValueFactory().setValue(est / 60);
+            durationMinutesSpinner.getValueFactory().setValue(est % 60);
             if (existingTask.getReminderDateTime() != null) {
                 reminderDatePicker.setValue(existingTask.getReminderDateTime().toLocalDate());
                 reminderTimeField.setText(existingTask.getReminderDateTime().toLocalTime().format(DateTimeFormatter.ofPattern("HH:mm")));
@@ -242,7 +265,7 @@ public class TaskDialog extends Stage {
 
         row++;
         grid.add(new Label("Estimated Time:"), 0, row);
-        HBox durBox = new HBox(6, durationSpinner, new Label("mins"));
+        HBox durBox = new HBox(6, durationHoursSpinner, new Label("hr"), durationMinutesSpinner, new Label("min"));
         durBox.setAlignment(Pos.CENTER_LEFT);
         grid.add(durBox, 1, row);
         grid.add(new Label("Repeat:"), 2, row);
@@ -414,18 +437,11 @@ public class TaskDialog extends Stage {
 
             int durationValue;
             try {
-                String durationText = durationSpinner.getEditor().getText();
-                if (durationText != null && !durationText.trim().isEmpty()) {
-                    durationValue = Integer.parseInt(durationText.trim());
-                    if (durationValue < 0 || durationValue > 1440) {
-                        throw new ValidationException("Estimated duration must be between 0 and 1440 minutes.");
-                    }
-                    durationSpinner.getValueFactory().setValue(durationValue);
-                } else {
-                    durationValue = durationSpinner.getValue();
-                }
+                int hrs = parseSpinnerInt(durationHoursSpinner, 0, 24, "Estimated hours");
+                int mins = parseSpinnerInt(durationMinutesSpinner, 0, 59, "Estimated minutes");
+                durationValue = Math.min(1440, (hrs * 60) + mins);
             } catch (NumberFormatException ex) {
-                throw new ValidationException("Estimated duration must be a valid number of minutes.");
+                throw new ValidationException("Estimated duration hours and minutes must be valid whole numbers.");
             }
 
             Task task = existingTask != null ? existingTask : new Task();
@@ -463,6 +479,16 @@ public class TaskDialog extends Stage {
             alert.setContentText(ve.getMessage());
             alert.showAndWait();
         }
+    }
+
+    private int parseSpinnerInt(Spinner<Integer> spinner, int min, int max, String label) {
+        String text = spinner.getEditor().getText();
+        int val = (text != null && !text.trim().isEmpty()) ? Integer.parseInt(text.trim()) : spinner.getValue();
+        if (val < min || val > max) {
+            throw new ValidationException(label + " must be between " + min + " and " + max + ".");
+        }
+        spinner.getValueFactory().setValue(val);
+        return val;
     }
 
     public Optional<Task> showDialogAndWait() {

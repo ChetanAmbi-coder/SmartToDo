@@ -1,15 +1,14 @@
 package com.smarttodo.view;
 
 import com.smarttodo.repository.TaskRepository;
-import com.smarttodo.service.TaskService;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Separator;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import java.sql.SQLException;
@@ -58,21 +57,22 @@ public class SidebarView extends VBox {
 
     private final Map<NavItem, Button> navButtons = new HashMap<>();
     private final Map<NavItem, Label> navBadges = new HashMap<>();
+    private final VBox navItemsContainer = new VBox(3);
 
     public SidebarView(TaskRepository taskRepository, Consumer<NavItem> onNavigation) {
         this.taskRepository = taskRepository;
         this.onNavigation = onNavigation;
 
         getStyleClass().add("sidebar");
-        setPrefWidth(220);
+        setPrefWidth(224);
         setMinWidth(200);
         setMaxWidth(260);
-        setSpacing(4);
+        setSpacing(6);
 
         // App Branding / Logo
         HBox brandBox = new HBox(8);
         brandBox.setAlignment(Pos.CENTER_LEFT);
-        brandBox.setPadding(new Insets(8, 8, 20, 8));
+        brandBox.setPadding(new Insets(8, 8, 12, 8));
 
         Label logoIcon = new Label("K");
         logoIcon.setStyle("-fx-background-color: -color-accent; -fx-text-fill: white; -fx-background-radius: 8px; -fx-padding: 4 10 4 10; -fx-font-weight: bold; -fx-font-size: 16px;");
@@ -87,31 +87,44 @@ public class SidebarView extends VBox {
         brandBox.getChildren().addAll(logoIcon, brandText);
         getChildren().add(brandBox);
 
-        // Navigation Sections
+        // Scrollable Navigation Sections
         addSectionHeader("PRODUCTIVITY");
-        createNavButton(NavItem.DASHBOARD);
-        createNavButton(NavItem.MY_DAY);
-        createNavButton(NavItem.FOCUS_MODE);
-        createNavButton(NavItem.ANALYTICS);
+        navItemsContainer.getChildren().addAll(
+                createNavButton(NavItem.DASHBOARD),
+                createNavButton(NavItem.MY_DAY),
+                createNavButton(NavItem.FOCUS_MODE),
+                createNavButton(NavItem.ANALYTICS)
+        );
 
         addSectionHeader("TASK REGISTRY");
-        createNavButton(NavItem.INBOX);
-        createNavButton(NavItem.ALL_TASKS);
-        createNavButton(NavItem.IMPORTANT);
-        createNavButton(NavItem.UPCOMING);
-        createNavButton(NavItem.OVERDUE);
-        createNavButton(NavItem.COMPLETED);
-        createNavButton(NavItem.CALENDAR);
+        navItemsContainer.getChildren().addAll(
+                createNavButton(NavItem.INBOX),
+                createNavButton(NavItem.ALL_TASKS),
+                createNavButton(NavItem.IMPORTANT),
+                createNavButton(NavItem.UPCOMING),
+                createNavButton(NavItem.OVERDUE),
+                createNavButton(NavItem.COMPLETED),
+                createNavButton(NavItem.CALENDAR)
+        );
 
         addSectionHeader("WORKSPACE");
-        createNavButton(NavItem.PROJECTS);
-        createNavButton(NavItem.STICKY_NOTES);
-        createNavButton(NavItem.SETTINGS);
+        navItemsContainer.getChildren().addAll(
+                createNavButton(NavItem.PROJECTS),
+                createNavButton(NavItem.STICKY_NOTES)
+        );
 
-        // Spacer
-        Region spacer = new Region();
-        VBox.setVgrow(spacer, Priority.ALWAYS);
-        getChildren().add(spacer);
+        ScrollPane navScroll = new ScrollPane(navItemsContainer);
+        navScroll.setFitToWidth(true);
+        navScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        navScroll.setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-padding: 0;");
+        VBox.setVgrow(navScroll, Priority.ALWAYS);
+        getChildren().add(navScroll);
+
+        // Pinned Footer: Settings always visible at the bottom regardless of window height
+        VBox footerBox = new VBox(6);
+        footerBox.setPadding(new Insets(4, 0, 2, 0));
+        footerBox.getChildren().addAll(new Separator(), createNavButton(NavItem.SETTINGS));
+        getChildren().add(footerBox);
 
         setActiveItem(NavItem.DASHBOARD);
         refreshBadges();
@@ -120,10 +133,10 @@ public class SidebarView extends VBox {
     private void addSectionHeader(String title) {
         Label header = new Label(title);
         header.getStyleClass().add("sidebar-heading");
-        getChildren().add(header);
+        navItemsContainer.getChildren().add(header);
     }
 
-    private void createNavButton(NavItem item) {
+    private Button createNavButton(NavItem item) {
         Button btn = new Button();
         btn.getStyleClass().add("nav-button");
         btn.setMaxWidth(Double.MAX_VALUE);
@@ -154,7 +167,7 @@ public class SidebarView extends VBox {
         });
 
         navButtons.put(item, btn);
-        getChildren().add(btn);
+        return btn;
     }
 
     public void setActiveItem(NavItem item) {

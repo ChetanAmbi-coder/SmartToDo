@@ -104,7 +104,9 @@ public class MainLayout extends StackPane {
                 themeManager,
                 NotificationManager.getInstance(),
                 this::handleGlobalSearch,
-                this::openCreateTaskDialog
+                this::openCreateTaskDialog,
+                settingsService,
+                () -> navigateTo(SidebarView.NavItem.SETTINGS)
         );
 
         // Sidebar Navigation
@@ -155,7 +157,7 @@ public class MainLayout extends StackPane {
     private void showDashboard() {
         if (dashboardView == null) {
             dashboardView = new DashboardView(
-                    taskService, analyticsService,
+                    taskService, analyticsService, settingsService,
                     this::openEditTaskDialog,
                     this::handleToggleComplete,
                     this::handleToggleImportant,
@@ -334,7 +336,8 @@ public class MainLayout extends StackPane {
                 projectService,
                 categoryService,
                 settingsService.getDefaultPriority(),
-                aiAssessmentService
+                aiAssessmentService,
+                settingsService
         );
         dialog.prefillFromStickyNote(note.getTitle(), note.getContent());
         Optional<Task> result = dialog.showDialogAndWait();
@@ -399,7 +402,8 @@ public class MainLayout extends StackPane {
                 projectService,
                 categoryService,
                 settingsService.getDefaultPriority(),
-                aiAssessmentService
+                aiAssessmentService,
+                settingsService
         );
         Optional<Task> result = dialog.showDialogAndWait();
         result.ifPresent(task -> {

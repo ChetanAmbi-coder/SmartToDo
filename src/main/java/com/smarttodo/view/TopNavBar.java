@@ -2,10 +2,13 @@ package com.smarttodo.view;
 
 import com.smarttodo.config.ThemeManager;
 import com.smarttodo.notification.NotificationManager;
+import com.smarttodo.service.SettingsService;
+import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.*;
 
 import java.time.LocalDate;
@@ -17,27 +20,40 @@ public class TopNavBar extends HBox {
 
     private final TextField globalSearchField = new TextField();
     private final Button quickAddBtn = new Button("+ New Task");
+    private final Button profileBtn = new Button("👤 Profile");
     private final Button notificationBtn = new Button("🔔");
     private final Label notifBadge = new Label("0");
     private final Button themeToggleBtn = new Button("🌓");
+    private final Button settingsBtn = new Button("⚙");
     private final Consumer<String> onGlobalSearch;
     private final Runnable onQuickAdd;
+    private final SettingsService settingsService;
 
     public TopNavBar(ThemeManager themeManager,
                      NotificationManager notificationManager,
                      Consumer<String> onGlobalSearch,
                      Runnable onQuickAdd) {
+        this(themeManager, notificationManager, onGlobalSearch, onQuickAdd, null, null);
+    }
+
+    public TopNavBar(ThemeManager themeManager,
+                     NotificationManager notificationManager,
+                     Consumer<String> onGlobalSearch,
+                     Runnable onQuickAdd,
+                     SettingsService settingsService,
+                     Runnable onOpenSettings) {
         this.onGlobalSearch = onGlobalSearch;
         this.onQuickAdd = onQuickAdd;
+        this.settingsService = settingsService;
 
         getStyleClass().add("top-nav");
         setAlignment(Pos.CENTER_LEFT);
-        setSpacing(16);
+        setSpacing(14);
 
         // Global Search Input
         globalSearchField.setPromptText("Global search tasks (press Enter)...");
         globalSearchField.getStyleClass().add("search-field");
-        globalSearchField.setPrefWidth(280);
+        globalSearchField.setPrefWidth(260);
         globalSearchField.setOnAction(e -> {
             if (onGlobalSearch != null) {
                 onGlobalSearch.accept(globalSearchField.getText());
@@ -51,6 +67,18 @@ public class TopNavBar extends HBox {
         // Spacer
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        // Profile Pill Button (opens Settings)
+        profileBtn.getStyleClass().add("btn-secondary");
+        profileBtn.setStyle("-fx-font-size: 11px; -fx-padding: 5 10 5 10;");
+        profileBtn.setTooltip(new Tooltip("Open Profile & Settings"));
+        profileBtn.setOnAction(e -> {
+            if (onOpenSettings != null) onOpenSettings.run();
+        });
+        refreshProfileLabel();
+        if (settingsService != null) {
+            settingsService.addListener(() -> Platform.runLater(this::refreshProfileLabel));
+        }
 
         // Quick Add Button
         quickAddBtn.getStyleClass().add("btn-primary");
@@ -80,14 +108,36 @@ public class TopNavBar extends HBox {
         // Theme Toggle Button
         themeToggleBtn.getStyleClass().add("btn-icon");
         themeToggleBtn.setStyle("-fx-font-size: 15px;");
-        themeToggleBtn.setTooltip(new javafx.scene.control.Tooltip("Toggle Dark/Light Theme"));
+        themeToggleBtn.setTooltip(new Tooltip("Toggle Dark/Light Mode"));
         themeToggleBtn.setOnAction(e -> themeManager.toggleTheme());
 
-        getChildren().addAll(globalSearchField, dateLabel, spacer, quickAddBtn, notifPane, themeToggleBtn);
+        // Settings Shortcut Button
+        settingsBtn.getStyleClass().add("btn-icon");
+        settingsBtn.setStyle("-fx-font-size: 15px;");
+        settingsBtn.setTooltip(new Tooltip("Settings"));
+        settingsBtn.setOnAction(e -> {
+            if (onOpenSettings != null) onOpenSettings.run();
+        });
+
+        getChildren().addAll(globalSearchField, dateLabel, spacer, profileBtn, quickAddBtn, notifPane, themeToggleBtn, settingsBtn);
+    }
+
+    public void refreshProfileLabel() {
+        if (settingsService == null) {
+            profileBtn.setVisible(false);
+            profileBtn.setManaged(false);
+            return;
+        }
+        String name = settingsService.getProfileName();
+        if (name != null && !name.isBlank()) {
+            profileBtn.setText("👤 " + name);
+        } else {
+            profileBtn.setText("👤 Set Profile");
+        }
     }
 
     private void updateNotificationBadge(int count) {
-        javafx.application.Platform.runLater(() -> {
+        Platform.runLater(() -> {
             if (count > 0) {
                 notifBadge.setText(String.valueOf(count));
                 notifBadge.setVisible(true);

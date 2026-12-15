@@ -4,6 +4,7 @@ import com.smarttodo.components.StatCard;
 import com.smarttodo.components.TaskCard;
 import com.smarttodo.model.Task;
 import com.smarttodo.service.AnalyticsService;
+import com.smarttodo.service.SettingsService;
 import com.smarttodo.service.TaskService;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
@@ -22,6 +23,9 @@ import java.util.function.Consumer;
 public class DashboardView extends ScrollPane {
     private final TaskService taskService;
     private final AnalyticsService analyticsService;
+    private final SettingsService settingsService;
+    private final Label headerTitle = new Label("Productivity Dashboard");
+    private final Label headerSubtitle = new Label("Real-time intelligent overview of your daily workload, deadlines, and focus.");
     private final Consumer<Task> onSelectTask;
     private final Consumer<Task> onToggleComplete;
     private final Consumer<Task> onToggleImportant;
@@ -61,8 +65,20 @@ public class DashboardView extends ScrollPane {
                          Consumer<Task> onToggleImportant,
                          Consumer<Task> onToggleMyDay,
                          Consumer<Task> onDeleteTask) {
+        this(taskService, analyticsService, null, onSelectTask, onToggleComplete, onToggleImportant, onToggleMyDay, onDeleteTask);
+    }
+
+    public DashboardView(TaskService taskService,
+                         AnalyticsService analyticsService,
+                         SettingsService settingsService,
+                         Consumer<Task> onSelectTask,
+                         Consumer<Task> onToggleComplete,
+                         Consumer<Task> onToggleImportant,
+                         Consumer<Task> onToggleMyDay,
+                         Consumer<Task> onDeleteTask) {
         this.taskService = taskService;
         this.analyticsService = analyticsService;
+        this.settingsService = settingsService;
         this.onSelectTask = onSelectTask;
         this.onToggleComplete = onToggleComplete;
         this.onToggleImportant = onToggleImportant;
@@ -76,11 +92,12 @@ public class DashboardView extends ScrollPane {
         content.setPadding(new Insets(24));
 
         // Header
-        Label headerTitle = new Label("Productivity Dashboard");
         headerTitle.setStyle("-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: -color-text-primary;");
-        Label headerSubtitle = new Label("Real-time intelligent overview of your daily workload, deadlines, and focus.");
         headerSubtitle.setStyle("-fx-font-size: 13px; -fx-text-fill: -color-text-muted;");
         VBox headerBox = new VBox(4, headerTitle, headerSubtitle);
+        if (settingsService != null) {
+            settingsService.addListener(() -> Platform.runLater(this::refreshProfileHeader));
+        }
 
         // Section A: Overview Stat Cards (FlowPane or TilePane)
         FlowPane statsPane = new FlowPane();
@@ -199,8 +216,25 @@ public class DashboardView extends ScrollPane {
         refresh();
     }
 
+    private void refreshProfileHeader() {
+        if (settingsService == null) return;
+        String name = settingsService.getProfileName();
+        String role = settingsService.getProfileRole();
+        if (name != null && !name.isBlank()) {
+            headerTitle.setText("Welcome back, " + name);
+        } else {
+            headerTitle.setText("Productivity Dashboard");
+        }
+        if (role != null && !role.isBlank()) {
+            headerSubtitle.setText(role + " • Real-time overview of your daily workload, focus, and Kinetra AI verifications.");
+        } else {
+            headerSubtitle.setText("Real-time intelligent overview of your daily workload, deadlines, and focus.");
+        }
+    }
+
     public void refresh() {
         try {
+            refreshProfileHeader();
             AnalyticsService.AnalyticsData data = analyticsService.getAnalyticsData();
 
             // Update Stat Cards
