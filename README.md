@@ -182,3 +182,4 @@ The project includes 42 automated JUnit 5 tests covering:
 - Verification bypass prevention (`markComplete`, `updateTask`, `createTask`, `completeTasksBulk`), content-change invalidation, and transaction rollback.
 - AI provider failure handling (missing keys, timeouts, errors) without false task completion.
 - Task validation, CRUD operations, recurring tasks, PriorityEngine, analytics, reminders, Pomodoro, and SQLite persistence across restarts.
+completelu existed in web
